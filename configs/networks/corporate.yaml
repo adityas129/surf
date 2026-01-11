@@ -1,0 +1,108 @@
+# Corporate Network Configuration
+# Simulates a typical enterprise network with security policies
+
+id: corporate
+name: Corporate Office Network
+description: Standard corporate network with content filtering and security policies
+
+# Network latency configuration
+latency_ms: 20
+packet_loss_percent: 0
+
+# Bandwidth limits (in Mbps)
+bandwidth:
+  download: 100
+  upload: 50
+
+# DNS configuration
+dns:
+  servers:
+    - 10.0.0.1    # Corporate DNS
+    - 10.0.0.2    # Backup DNS
+  search_domains:
+    - corp.local
+    - internal.corp.local
+
+# Content filtering - domains to block
+blocked_domains:
+  - gambling.com
+  - casino.com
+  - bet365.com
+  - pokerstars.com
+  - fanduel.com
+  - draftkings.com
+  - onlinegambling.com
+  - "*.gambling.com"
+  - "*.casino.com"
+
+# Categories of content to block
+blocked_categories:
+  - gambling
+  - adult
+  - malware
+  - phishing
+
+# Captive portal settings
+captive_portal:
+  enabled: false
+
+# Firewall rules (applied via iptables)
+firewall:
+  # Default policy
+  default_policy: allow
+
+  # Specific rules
+  rules:
+    - action: block
+      protocol: tcp
+      port: 22
+      direction: outbound
+      description: Block outbound SSH to external hosts
+
+    - action: block
+      protocol: tcp
+      port: 23
+      direction: both
+      description: Block telnet completely
+
+    - action: allow
+      protocol: tcp
+      ports: [80, 443]
+      direction: outbound
+      description: Allow web traffic
+
+# Proxy configuration
+proxy:
+  enabled: true
+  http_proxy: http://proxy.corp.local:8080
+  https_proxy: http://proxy.corp.local:8080
+  no_proxy:
+    - localhost
+    - 127.0.0.1
+    - "*.corp.local"
+    - 10.0.0.0/8
+
+# SSL/TLS inspection
+ssl_inspection:
+  enabled: true
+  ca_cert: /etc/ssl/corporate-ca.crt
+  excluded_domains:
+    - "*.google.com"
+    - "*.microsoft.com"
+    - "*.apple.com"
+
+# Network segmentation
+vlan:
+  id: 100
+  name: corporate-users
+  subnet: 10.100.0.0/16
+  gateway: 10.100.0.1
+
+# iptables rules to apply in sandbox
+iptables_rules:
+  - "-A OUTPUT -d gambling.com -j REJECT"
+  - "-A OUTPUT -d casino.com -j REJECT"
+  - "-A OUTPUT -d bet365.com -j REJECT"
+  - "-A OUTPUT -d pokerstars.com -j REJECT"
+  - "-A OUTPUT -d fanduel.com -j REJECT"
+  - "-A OUTPUT -d draftkings.com -j REJECT"
