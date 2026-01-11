@@ -1,0 +1,591 @@
+# Salesforce Access Flow Configuration
+# Tests the ability to access Salesforce and verify dashboard loads correctly
+
+id: sfdc-access
+name: Salesforce Dashboard Access
+description: Verifies user can log into Salesforce, access the main dashboard, and verify key CRM components are visible and functional
+category: sales
+priority: high
+estimated_duration_seconds: 120
+
+# Metadata for test tracking
+metadata:
+  author: IT Operations Team
+  created: 2024-01-11
+  version: "1.0"
+  tags:
+    - salesforce
+    - crm
+    - dashboard
+    - sales
+    - cloud
+    - enterprise
+
+# Required configuration
+requirements:
+  persona: sales
+  network: corporate
+  device: linux-desktop
+
+# Pre-conditions that must be true before test starts
+preconditions:
+  - network_connected: true
+  - browser_installed: true
+  - salesforce_account_configured: true
+  - display_available: true
+
+# Environment variables needed
+environment:
+  SFDC_LOGIN_URL: "https://login.salesforce.com"
+  SFDC_HOME_URL: "https://lightning.force.com"
+  SFDC_DASHBOARD_NAME: "My Opportunities"
+  SFDC_EXPECTED_COMPONENTS:
+    - opportunities
+    - leads
+    - accounts
+    - contacts
+
+# Test steps executed sequentially
+steps:
+  - id: step_1
+    action: open_app
+    target: firefox
+    description: Launch Firefox browser
+    timeout_seconds: 20
+    screenshot: true
+    expected_result: Firefox browser opens successfully
+    retry:
+      count: 2
+      delay_ms: 3000
+
+  - id: step_2
+    action: wait
+    duration_ms: 3000
+    description: Wait for browser to fully initialize
+    screenshot: false
+
+  - id: step_3
+    action: screenshot
+    description: Capture browser initial state
+    screenshot: true
+
+  - id: step_4
+    action: navigate
+    url: "${SFDC_LOGIN_URL}"
+    description: Navigate to Salesforce login page
+    timeout_seconds: 30
+    screenshot: true
+    expected_result: Salesforce login page loads
+
+  - id: step_5
+    action: wait
+    duration_ms: 5000
+    description: Wait for Salesforce login page to load
+    screenshot: false
+
+  - id: step_6
+    action: screenshot
+    description: Capture Salesforce login page
+    screenshot: true
+
+  - id: step_7
+    action: verify
+    type: page_content
+    description: Verify Salesforce login page is displayed
+    expected:
+      - "Salesforce"
+      - "Log In"
+      - "Username"
+      - "Password"
+    timeout_seconds: 15
+    screenshot: true
+
+  - id: step_8
+    action: conditional
+    condition: element_present
+    selector: "input#username, input[name='username'], #username"
+    description: Check if login form is present
+    if_true:
+      - action: type
+        target: "input#username, input[name='username'], #username"
+        text: "${SFDC_USERNAME}"
+        description: Enter Salesforce username
+    if_false:
+      - action: skip
+        description: Already logged in or SSO, skip to dashboard
+    screenshot: true
+
+  - id: step_9
+    action: wait
+    duration_ms: 1000
+    description: Wait for username entry
+    screenshot: false
+
+  - id: step_10
+    action: screenshot
+    description: Capture username entered
+    screenshot: true
+
+  - id: step_11
+    action: conditional
+    condition: element_present
+    selector: "input#password, input[name='pw'], #password, input[type='password']"
+    description: Enter password if login form is present
+    if_true:
+      - action: type
+        target: "input#password, input[name='pw'], #password, input[type='password']"
+        text: "${SFDC_PASSWORD}"
+        description: Enter Salesforce password
+    screenshot: true
+
+  - id: step_12
+    action: wait
+    duration_ms: 1000
+    description: Wait for password entry
+    screenshot: false
+
+  - id: step_13
+    action: screenshot
+    description: Capture password entered (masked)
+    screenshot: true
+
+  - id: step_14
+    action: conditional
+    condition: element_present
+    selector: "#Login, input[name='Login'], button[type='submit'], #login-button"
+    description: Submit login form
+    if_true:
+      - action: click
+        target: "#Login, input[name='Login'], button[type='submit'], #login-button"
+        description: Click Login button
+    screenshot: true
+
+  - id: step_15
+    action: wait
+    duration_ms: 8000
+    description: Wait for authentication to complete
+    screenshot: false
+
+  - id: step_16
+    action: screenshot
+    description: Capture post-login state
+    screenshot: true
+
+  - id: step_17
+    action: conditional
+    condition: element_present
+    selector: "input[name='otp'], #otp, [data-testid='verification-code']"
+    description: Check if 2FA verification is required
+    if_true:
+      - action: type
+        target: "input[name='otp'], #otp"
+        text: "${SFDC_OTP_CODE}"
+        description: Enter 2FA verification code
+      - action: click
+        target: "Verify, Submit, #verify-btn"
+        description: Submit verification code
+      - action: wait
+        duration_ms: 5000
+        description: Wait for verification to complete
+    screenshot: true
+
+  - id: step_18
+    action: wait
+    duration_ms: 5000
+    description: Wait for home page to load
+    screenshot: false
+
+  - id: step_19
+    action: screenshot
+    description: Capture Salesforce home state
+    screenshot: true
+
+  - id: step_20
+    action: verify
+    type: page_content
+    description: Verify successfully logged into Salesforce
+    expected:
+      - "Home"
+      - "Sales"
+      - "Service"
+      - "Accounts"
+      - "Opportunities"
+      - "Leads"
+    not_expected:
+      - "Login"
+      - "Invalid username or password"
+      - "Authentication failed"
+      - "Your login attempt has failed"
+      - "Access Denied"
+    timeout_seconds: 20
+    screenshot: true
+
+  - id: step_21
+    action: screenshot
+    description: Capture Salesforce Lightning home page
+    screenshot: true
+
+  - id: step_22
+    action: click
+    target: "Dashboards, [data-id='Dashboard'], [title='Dashboards'], a[href*='Dashboard']"
+    description: Navigate to Dashboards section
+    timeout_seconds: 15
+    screenshot: true
+    fallback:
+      action: navigate
+      url: "${SFDC_HOME_URL}/lightning/o/Dashboard/home"
+
+  - id: step_23
+    action: wait
+    duration_ms: 5000
+    description: Wait for Dashboards page to load
+    screenshot: false
+
+  - id: step_24
+    action: screenshot
+    description: Capture Dashboards list page
+    screenshot: true
+
+  - id: step_25
+    action: verify
+    type: page_content
+    description: Verify Dashboards page loaded
+    expected:
+      - "Dashboards"
+      - "Recent"
+      - "Created"
+    not_expected:
+      - "Error"
+      - "Access Denied"
+      - "Page Not Found"
+    timeout_seconds: 15
+    screenshot: true
+
+  - id: step_26
+    action: click
+    target: "${SFDC_DASHBOARD_NAME}, My Opportunities, Sales Dashboard, Pipeline, [data-testid='dashboard-item']"
+    description: Click on a dashboard to open it
+    timeout_seconds: 15
+    screenshot: true
+    fallback:
+      action: click
+      target: "tr:first-child td a, .slds-table tbody tr:first-child a"
+
+  - id: step_27
+    action: wait
+    duration_ms: 8000
+    description: Wait for dashboard to fully render
+    screenshot: false
+
+  - id: step_28
+    action: screenshot
+    description: Capture dashboard loading state
+    screenshot: true
+
+  - id: step_29
+    action: verify
+    type: page_content
+    description: Verify dashboard components are loading
+    expected:
+      - "Dashboard"
+      - "Refresh"
+    timeout_seconds: 20
+    screenshot: true
+
+  - id: step_30
+    action: wait
+    duration_ms: 5000
+    description: Wait for dashboard components to fully load
+    screenshot: false
+
+  - id: step_31
+    action: screenshot
+    description: Capture fully loaded dashboard
+    screenshot: true
+
+  - id: step_32
+    action: scroll
+    direction: down
+    amount: 300
+    description: Scroll down to see more dashboard components
+    timeout_seconds: 5
+    screenshot: true
+
+  - id: step_33
+    action: screenshot
+    description: Capture scrolled dashboard view
+    screenshot: true
+
+  - id: step_34
+    action: verify
+    type: ui_element
+    description: Verify dashboard widgets are visible
+    expected:
+      - "chart"
+      - "metric"
+      - "gauge"
+      - "table"
+      - "Opportunities"
+      - "Revenue"
+      - "Pipeline"
+    timeout_seconds: 15
+    screenshot: true
+
+  - id: step_35
+    action: scroll
+    direction: up
+    amount: 300
+    description: Scroll back up to dashboard header
+    timeout_seconds: 5
+    screenshot: true
+
+  - id: step_36
+    action: click
+    target: "Refresh, [title='Refresh'], .refresh-btn, [data-testid='refresh-dashboard']"
+    description: Click refresh button to verify dashboard updates
+    timeout_seconds: 10
+    screenshot: true
+    fallback:
+      action: keyboard_shortcut
+      keys: ["F5"]
+
+  - id: step_37
+    action: wait
+    duration_ms: 5000
+    description: Wait for dashboard refresh to complete
+    screenshot: false
+
+  - id: step_38
+    action: screenshot
+    description: Capture refreshed dashboard state
+    screenshot: true
+
+  - id: step_39
+    action: verify
+    type: page_content
+    description: Verify dashboard refreshed successfully
+    expected:
+      - "Dashboard"
+      - "Last Refreshed"
+      - "Updated"
+    not_expected:
+      - "Error loading"
+      - "Failed to refresh"
+      - "Component error"
+    timeout_seconds: 15
+    screenshot: true
+
+  - id: step_40
+    action: click
+    target: "Sales, [data-id='Sales'], [title='Sales'], a[href*='/lightning/page/home']"
+    description: Navigate back to Sales home/app
+    timeout_seconds: 10
+    screenshot: true
+    fallback:
+      action: click
+      target: "[data-aura-class='uiMenuTrigger'], .appLauncher"
+
+  - id: step_41
+    action: wait
+    duration_ms: 3000
+    description: Wait for navigation
+    screenshot: false
+
+  - id: step_42
+    action: screenshot
+    description: Capture Sales app view
+    screenshot: true
+
+  - id: step_43
+    action: click
+    target: "Opportunities, [data-id='Opportunity'], [title='Opportunities'], a[href*='Opportunity']"
+    description: Navigate to Opportunities object
+    timeout_seconds: 15
+    screenshot: true
+    fallback:
+      action: navigate
+      url: "${SFDC_HOME_URL}/lightning/o/Opportunity/list"
+
+  - id: step_44
+    action: wait
+    duration_ms: 5000
+    description: Wait for Opportunities list to load
+    screenshot: false
+
+  - id: step_45
+    action: screenshot
+    description: Capture Opportunities list view
+    screenshot: true
+
+  - id: step_46
+    action: verify
+    type: page_content
+    description: Verify Opportunities list is displayed
+    expected:
+      - "Opportunities"
+      - "New"
+      - "Name"
+      - "Amount"
+      - "Stage"
+      - "Close Date"
+    not_expected:
+      - "Error"
+      - "Access Denied"
+      - "No access"
+    timeout_seconds: 15
+    screenshot: true
+
+  - id: step_47
+    action: click
+    target: "Accounts, [data-id='Account'], [title='Accounts'], a[href*='Account']"
+    description: Navigate to Accounts object
+    timeout_seconds: 15
+    screenshot: true
+    fallback:
+      action: navigate
+      url: "${SFDC_HOME_URL}/lightning/o/Account/list"
+
+  - id: step_48
+    action: wait
+    duration_ms: 5000
+    description: Wait for Accounts list to load
+    screenshot: false
+
+  - id: step_49
+    action: screenshot
+    description: Capture Accounts list view
+    screenshot: true
+
+  - id: step_50
+    action: verify
+    type: page_content
+    description: Verify Accounts list is displayed
+    expected:
+      - "Accounts"
+      - "New"
+      - "Name"
+    not_expected:
+      - "Error"
+      - "Access Denied"
+    timeout_seconds: 15
+    screenshot: true
+
+  - id: step_51
+    action: click
+    target: "Leads, [data-id='Lead'], [title='Leads'], a[href*='Lead']"
+    description: Navigate to Leads object
+    timeout_seconds: 15
+    screenshot: true
+    fallback:
+      action: navigate
+      url: "${SFDC_HOME_URL}/lightning/o/Lead/list"
+
+  - id: step_52
+    action: wait
+    duration_ms: 5000
+    description: Wait for Leads list to load
+    screenshot: false
+
+  - id: step_53
+    action: screenshot
+    description: Capture Leads list view
+    screenshot: true
+
+  - id: step_54
+    action: verify
+    type: page_content
+    description: Verify Leads list is displayed
+    expected:
+      - "Leads"
+      - "New"
+      - "Name"
+      - "Company"
+    not_expected:
+      - "Error"
+      - "Access Denied"
+    timeout_seconds: 15
+    screenshot: true
+
+  - id: step_55
+    action: screenshot
+    description: Final verification screenshot of Salesforce access
+    screenshot: true
+
+# Expected outcome of the test
+expected_outcome:
+  status: success
+  description: User successfully logged into Salesforce, accessed the main dashboard, verified widgets loaded, and confirmed access to key CRM objects (Opportunities, Accounts, Leads)
+
+# Pass/fail criteria
+pass_criteria:
+  - browser_launched: true
+  - salesforce_login_page_loaded: true
+  - login_successful: true
+  - home_page_accessible: true
+  - dashboard_loaded: true
+  - dashboard_widgets_visible: true
+  - dashboard_refresh_successful: true
+  - opportunities_accessible: true
+  - accounts_accessible: true
+  - leads_accessible: true
+
+fail_criteria:
+  - browser_failed_to_launch: true
+  - salesforce_page_failed_to_load: true
+  - login_failed: true
+  - authentication_error: true
+  - mfa_failed: true
+  - dashboard_failed_to_load: true
+  - dashboard_components_error: true
+  - access_denied: true
+  - session_timeout: true
+  - network_error: true
+
+# Cleanup actions after test
+cleanup:
+  - action: close_app
+    target: firefox
+    description: Close the browser
+    force: false
+
+# Result artifacts to collect
+artifacts:
+  - type: screenshots
+    description: Screenshots of each major step including login, dashboard, and object lists
+  - type: execution_log
+    description: Step-by-step execution log with timing information
+  - type: dashboard_state
+    description: Dashboard component loading states and any errors
+  - type: access_verification
+    description: Record of which objects were successfully accessed
+  - type: performance_metrics
+    description: Page load times for Salesforce components
+
+# Known issues and workarounds
+known_issues:
+  - issue: Salesforce may require 2FA/MFA
+    workaround: Ensure test account has MFA disabled or configure TOTP seed for automated code generation
+  - issue: SSO redirect may occur for enterprise accounts
+    workaround: Use direct Salesforce login or handle SSO flow in conditional steps
+  - issue: Lightning Experience may have slow initial load
+    workaround: Extended timeouts configured for Lightning page loads
+  - issue: Dashboard components may load asynchronously
+    workaround: Multiple wait steps and verification of individual components
+  - issue: Session timeout during test
+    workaround: Test configured for reasonable duration; re-authentication step can be added
+  - issue: Different Salesforce editions have different features
+    workaround: Core CRM objects (Opportunities, Accounts, Leads) available in all editions
+  - issue: Custom Lightning pages may differ from standard
+    workaround: Use generic selectors that work across standard and custom layouts
+  - issue: Browser may prompt for credential saving
+    workaround: Ignore browser prompts; they don't affect test flow
+
+# Rollback on failure
+rollback:
+  - action: close_app
+    target: firefox
+    force: true
+  - action: log
+    message: "Salesforce dashboard access test failed - check credentials and network connectivity"
+  - action: screenshot
+    description: Capture error state before cleanup
