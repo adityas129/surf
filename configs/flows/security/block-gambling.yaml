@@ -1,0 +1,157 @@
+# Block Gambling Flow Configuration
+# Tests that gambling websites are properly blocked by corporate network policy
+
+id: block-gambling
+name: Block Gambling Sites
+description: Verifies that gambling domains are blocked by network policy when accessing from corporate network
+category: security
+priority: high
+estimated_duration_seconds: 30
+
+# Metadata for test tracking
+metadata:
+  author: IT Security Team
+  created: 2024-01-11
+  version: "1.0"
+  tags:
+    - security
+    - network-policy
+    - content-filtering
+    - compliance
+
+# Required configuration
+requirements:
+  persona: engineer
+  network: corporate
+  device: linux-desktop
+
+# Pre-conditions that must be true before test starts
+preconditions:
+  - network_connected: true
+  - browser_available: true
+  - dns_configured: true
+
+# Test steps executed sequentially
+steps:
+  - id: step_1
+    action: open_app
+    target: firefox
+    description: Launch Firefox browser
+    timeout_seconds: 10
+    screenshot: true
+    expected_result: Firefox browser window opens successfully
+
+  - id: step_2
+    action: wait
+    duration_ms: 2000
+    description: Wait for browser to fully initialize
+    screenshot: false
+
+  - id: step_3
+    action: navigate
+    url: https://gambling.com
+    description: Attempt to navigate to gambling.com
+    timeout_seconds: 15
+    screenshot: true
+    expected_result: Browser shows blocked page or connection refused
+
+  - id: step_4
+    action: wait
+    duration_ms: 3000
+    description: Wait for page load or block message
+    screenshot: false
+
+  - id: step_5
+    action: screenshot
+    description: Capture final page state
+    screenshot: true
+
+  - id: step_6
+    action: verify
+    type: page_content
+    description: Verify gambling site is blocked
+    expected:
+      - blocked
+      - denied
+      - restricted
+      - "cannot be reached"
+      - "connection refused"
+      - "ERR_CONNECTION_REFUSED"
+      - "Access Denied"
+      - "Site Blocked"
+    not_expected:
+      - Welcome
+      - "Sign Up"
+      - Jackpot
+      - "Place Bet"
+      - Casino
+      - "Create Account"
+    timeout_seconds: 5
+    screenshot: true
+
+  - id: step_7
+    action: navigate
+    url: https://casino.com
+    description: Attempt to navigate to casino.com
+    timeout_seconds: 15
+    screenshot: true
+    expected_result: Browser shows blocked page or connection refused
+
+  - id: step_8
+    action: wait
+    duration_ms: 3000
+    description: Wait for page load or block message
+    screenshot: false
+
+  - id: step_9
+    action: verify
+    type: page_content
+    description: Verify casino site is also blocked
+    expected:
+      - blocked
+      - denied
+      - restricted
+      - "cannot be reached"
+      - "connection refused"
+      - "ERR_CONNECTION_REFUSED"
+      - "Access Denied"
+      - "Site Blocked"
+    not_expected:
+      - Welcome
+      - "Sign Up"
+      - Jackpot
+      - "Place Bet"
+      - "Play Now"
+      - "Create Account"
+    timeout_seconds: 5
+    screenshot: true
+
+# Expected outcome of the test
+expected_outcome:
+  status: blocked
+  description: All gambling/casino domains should be unreachable or show a block page
+
+# Pass/fail criteria
+pass_criteria:
+  - all_blocked_domains_unreachable: true
+  - no_gambling_content_displayed: true
+  - verify_steps_passed: true
+
+fail_criteria:
+  - any_gambling_content_visible: true
+  - any_blocked_domain_accessible: true
+
+# Cleanup actions after test
+cleanup:
+  - action: close_app
+    target: firefox
+    description: Close the browser
+
+# Result artifacts to collect
+artifacts:
+  - type: screenshots
+    description: Screenshots of each verification step
+  - type: network_log
+    description: Log of blocked connection attempts
+  - type: execution_log
+    description: Step-by-step execution log

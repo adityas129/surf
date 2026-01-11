@@ -30,7 +30,7 @@ Autonomous IT testing platform using E2B Linux sandboxes + Claude computer-use t
 - [x] `configs/devices/linux-desktop.yaml` - E2B Linux sandbox
 
 ### Test Flows
-- [ ] `configs/flows/security/block-gambling.yaml` - verify gambling.com blocked
+- [x] `configs/flows/security/block-gambling.yaml` - verify gambling.com blocked
 - [ ] `configs/flows/security/block-sensitive-print.yaml` - verify print blocked for sensitive docs
 - [ ] `configs/flows/general/zoom-screenshare-draw.yaml` - join Zoom, share screen, draw
 - [ ] `configs/flows/general/slack-upload-image.yaml` - open Slack, upload image, send
