@@ -19,7 +19,7 @@ Autonomous IT testing platform using E2B Linux sandboxes + Claude computer-use t
 - [x] Create `/lib/test-runner.ts` - orchestrates test execution
 - [x] Create `/lib/flow-executor.ts` - executes flow steps via Claude computer-use
 - [x] Create `/lib/network-simulator.ts` - applies network rules (iptables, latency)
-- [ ] Create `/app/api/test/route.ts` - API endpoint to trigger tests
+- [x] Create `/app/api/test/route.ts` - API endpoint to trigger tests
 - [ ] Create `/lib/results-collector.ts` - captures screenshots + pass/fail
 
 ### Configs
@@ -143,11 +143,28 @@ Created the network simulation module that applies network rules to E2B sandboxe
 - Utility functions: `generateIptablesRules`, `generateTcCommands`
 - Full TypeScript types for results, applied rules, and captive portal state
 
+### Completed: `/app/api/test/route.ts` (2025-01-11)
+Created the REST API endpoint to trigger IT automation tests:
+- `POST /api/test` - Execute a test with specified configuration:
+  - Accepts `flow` (required), `persona`, `network`, `device`, `parallel`, `resolution` parameters
+  - Validates all request parameters and verifies configs exist before starting
+  - Uses TestRunner to execute tests with streaming SSE events
+  - Returns real-time progress updates (run_started, test_started, step_started, step_completed, screenshot, test_completed, run_completed, error)
+  - Supports client disconnect handling (aborts running tests)
+- `GET /api/test` - List available configurations:
+  - Query param `type`: "flows", "personas", "networks", "devices", or "all" (default)
+  - Returns JSON with available configuration options
+- `DELETE /api/test` - Returns 501 (not implemented) with guidance to use client disconnect
+- Full request validation with detailed error messages
+- Proper SSE streaming response headers
+- Integration with existing logger and config utilities
+- Installed missing `framer-motion` and `@radix-ui/react-slot` dependencies for build
+
 ## Next Iteration Should Focus On
 
-Creating `/app/api/test/route.ts` - API endpoint to trigger tests. This should:
-1. Accept POST requests with test configuration (flow, persona, network, device)
-2. Validate request parameters
-3. Use TestRunner to execute tests
-4. Stream SSE events for real-time progress updates
-5. Return test results with pass/fail status and screenshots
+Creating `/lib/results-collector.ts` - Results collector module to:
+1. Capture screenshots at each step with configurable quality/format
+2. Generate test execution logs with timestamps
+3. Create structured result files (JSON, HTML report)
+4. Support result aggregation across multiple test runs
+5. Provide methods to query/filter past test results
