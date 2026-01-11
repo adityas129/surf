@@ -100,3 +100,25 @@ steps:
 - [ ] Each test produces: pass/fail, screenshots per step, execution log
 - [ ] Can run multiple tests in parallel (separate E2B sandboxes)
 - [ ] Results stored in `/results/{timestamp}/{test-id}/`
+
+## Progress Log
+
+### Completed: `/lib/test-runner.ts` (2024-01-11)
+Created the main test orchestration module with:
+- `ConfigLoader` class for loading YAML configs (personas, networks, devices, flows)
+- `TestRunner` class that:
+  - Spawns E2B sandboxes in parallel with configurable concurrency
+  - Applies network configurations (iptables, latency, blocked domains)
+  - Streams test execution events via SSE (Server-Sent Events)
+  - Saves results with screenshots to `/results/{timestamp}/{test-id}/`
+  - Supports abort/cleanup of running tests
+- Full TypeScript types for all config schemas and test results
+- SSE event types for real-time test progress streaming
+
+## Next Iteration Should Focus On
+
+Creating `/lib/flow-executor.ts` - executes flow steps via Claude computer-use. This module should:
+1. Take YAML flow step configs and translate them to Claude computer-use actions
+2. Handle different action types: open_app, navigate, type, click, verify, wait, screenshot
+3. Integrate with existing `lib/streaming/anthropic.ts` for Claude API calls
+4. Return step results with screenshots and verification status
