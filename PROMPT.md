@@ -35,7 +35,7 @@ Autonomous IT testing platform using E2B Linux sandboxes + Claude computer-use t
 - [x] `configs/flows/general/zoom-screenshare-draw.yaml` - join Zoom, share screen, draw
 - [x] `configs/flows/general/slack-upload-image.yaml` - open Slack, upload image, send
 - [x] `configs/flows/engineer/vscode-run-push.yaml` - write code, run locally, push to GitHub
-- [ ] `configs/flows/engineer/jira-resolve-ticket.yaml` - sign into Jira, resolve ticket
+- [x] `configs/flows/engineer/jira-resolve-ticket.yaml` - sign into Jira, resolve ticket
 - [ ] `configs/flows/sales/airplane-wifi-gmail.yaml` - captive portal → Gmail → send email
 - [ ] `configs/flows/sales/sfdc-access.yaml` - access Salesforce, verify dashboard
 - [ ] `configs/flows/support/ssh-customer-env.yaml` - SSH into remote, run diagnostics

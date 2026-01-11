@@ -1,0 +1,493 @@
+# Jira Resolve Ticket Flow Configuration
+# Tests the ability to sign into Jira and resolve a ticket
+
+id: jira-resolve-ticket
+name: Jira Sign In and Resolve Ticket
+description: Verifies user can sign into Jira, find an assigned ticket, add a resolution comment, and mark the ticket as resolved
+category: engineer
+priority: high
+estimated_duration_seconds: 120
+
+# Metadata for test tracking
+metadata:
+  author: IT Operations Team
+  created: 2024-01-11
+  version: "1.0"
+  tags:
+    - jira
+    - ticketing
+    - issue-tracking
+    - workflow
+    - productivity
+    - atlassian
+
+# Required configuration
+requirements:
+  persona: engineer
+  network: corporate
+  device: linux-desktop
+
+# Pre-conditions that must be true before test starts
+preconditions:
+  - network_connected: true
+  - browser_installed: true
+  - jira_account_configured: true
+  - display_available: true
+
+# Environment variables needed
+environment:
+  JIRA_URL: "https://company.atlassian.net"
+  JIRA_PROJECT: "ITOPS"
+  TICKET_ID: "ITOPS-123"
+  RESOLUTION_COMMENT: "Issue resolved via IT automation test. All systems verified operational."
+  RESOLUTION_TYPE: "Done"
+
+# Test steps executed sequentially
+steps:
+  - id: step_1
+    action: open_app
+    target: firefox
+    description: Launch Firefox browser
+    timeout_seconds: 20
+    screenshot: true
+    expected_result: Firefox browser opens successfully
+    retry:
+      count: 2
+      delay_ms: 3000
+
+  - id: step_2
+    action: wait
+    duration_ms: 3000
+    description: Wait for browser to fully initialize
+    screenshot: false
+
+  - id: step_3
+    action: screenshot
+    description: Capture browser initial state
+    screenshot: true
+
+  - id: step_4
+    action: navigate
+    url: "${JIRA_URL}"
+    description: Navigate to Jira instance
+    timeout_seconds: 30
+    screenshot: true
+    expected_result: Jira page loads
+
+  - id: step_5
+    action: wait
+    duration_ms: 5000
+    description: Wait for Jira page to load
+    screenshot: false
+
+  - id: step_6
+    action: screenshot
+    description: Capture Jira page state
+    screenshot: true
+
+  - id: step_7
+    action: verify
+    type: page_content
+    description: Check if already logged in or need to sign in
+    expected:
+      - "Jira"
+      - "Atlassian"
+    timeout_seconds: 10
+    screenshot: true
+
+  - id: step_8
+    action: conditional
+    condition: element_present
+    selector: "input[name='username'], #username, [data-testid='username']"
+    description: Check if login form is present
+    if_true:
+      - action: type
+        target: "input[name='username'], #username, [data-testid='username']"
+        text: "${JIRA_USERNAME}"
+        description: Enter Jira username/email
+    if_false:
+      - action: skip
+        description: Already logged in, skip to next step
+    screenshot: true
+
+  - id: step_9
+    action: conditional
+    condition: element_present
+    selector: "input[name='username'], #username"
+    description: Handle login flow if present
+    if_true:
+      - action: click
+        target: "Continue, #login-submit, button[type='submit']"
+        description: Click continue button
+    screenshot: true
+
+  - id: step_10
+    action: wait
+    duration_ms: 2000
+    description: Wait for password field
+    screenshot: false
+
+  - id: step_11
+    action: conditional
+    condition: element_present
+    selector: "input[name='password'], #password, [data-testid='password']"
+    description: Enter password if login form is present
+    if_true:
+      - action: type
+        target: "input[name='password'], #password"
+        text: "${JIRA_PASSWORD}"
+        description: Enter Jira password
+    screenshot: true
+
+  - id: step_12
+    action: conditional
+    condition: element_present
+    selector: "#login-submit, button[type='submit']"
+    description: Submit login form
+    if_true:
+      - action: click
+        target: "#login-submit, button[type='submit']"
+        description: Click login button
+    screenshot: true
+
+  - id: step_13
+    action: wait
+    duration_ms: 5000
+    description: Wait for authentication to complete
+    screenshot: false
+
+  - id: step_14
+    action: screenshot
+    description: Capture post-login state
+    screenshot: true
+
+  - id: step_15
+    action: verify
+    type: page_content
+    description: Verify successfully logged into Jira
+    expected:
+      - "Projects"
+      - "Boards"
+      - "Dashboard"
+      - "Filters"
+    not_expected:
+      - "Login"
+      - "Sign in"
+      - "Invalid username or password"
+      - "Authentication failed"
+    timeout_seconds: 15
+    screenshot: true
+
+  - id: step_16
+    action: navigate
+    url: "${JIRA_URL}/browse/${TICKET_ID}"
+    description: Navigate directly to the ticket
+    timeout_seconds: 20
+    screenshot: true
+    expected_result: Ticket page loads
+
+  - id: step_17
+    action: wait
+    duration_ms: 5000
+    description: Wait for ticket page to load
+    screenshot: false
+
+  - id: step_18
+    action: screenshot
+    description: Capture ticket page
+    screenshot: true
+
+  - id: step_19
+    action: verify
+    type: page_content
+    description: Verify ticket is displayed
+    expected:
+      - "${TICKET_ID}"
+      - "Details"
+      - "Activity"
+    not_expected:
+      - "Issue Does Not Exist"
+      - "You can't view this issue"
+      - "Permission denied"
+      - "404"
+    timeout_seconds: 10
+    screenshot: true
+
+  - id: step_20
+    action: scroll
+    direction: down
+    amount: 300
+    description: Scroll down to see more ticket details
+    timeout_seconds: 5
+    screenshot: true
+
+  - id: step_21
+    action: screenshot
+    description: Capture ticket details section
+    screenshot: true
+
+  - id: step_22
+    action: click
+    target: "Activity, #activity-panel, [data-testid='activity-tab']"
+    description: Click on Activity tab to view comments
+    timeout_seconds: 10
+    screenshot: true
+    fallback:
+      action: scroll
+      direction: down
+      amount: 200
+
+  - id: step_23
+    action: wait
+    duration_ms: 2000
+    description: Wait for activity section to load
+    screenshot: false
+
+  - id: step_24
+    action: screenshot
+    description: Capture activity section
+    screenshot: true
+
+  - id: step_25
+    action: click
+    target: "Comment, Add a comment, #add-comment, [data-testid='comment-button']"
+    description: Click to add a comment
+    timeout_seconds: 10
+    screenshot: true
+    fallback:
+      action: click
+      target: "textarea, [contenteditable='true']"
+
+  - id: step_26
+    action: wait
+    duration_ms: 2000
+    description: Wait for comment input to appear
+    screenshot: false
+
+  - id: step_27
+    action: screenshot
+    description: Capture comment input area
+    screenshot: true
+
+  - id: step_28
+    action: type
+    target: "textarea, [contenteditable='true'], #comment-body, [data-testid='comment-area']"
+    text: "${RESOLUTION_COMMENT}"
+    description: Enter resolution comment
+    timeout_seconds: 10
+    screenshot: true
+
+  - id: step_29
+    action: screenshot
+    description: Capture entered comment
+    screenshot: true
+
+  - id: step_30
+    action: click
+    target: "Save, Submit, [data-testid='save-comment'], button[type='submit']"
+    description: Save the comment
+    timeout_seconds: 10
+    screenshot: true
+    fallback:
+      action: keyboard_shortcut
+      keys: ["ctrl", "Enter"]
+
+  - id: step_31
+    action: wait
+    duration_ms: 3000
+    description: Wait for comment to be saved
+    screenshot: false
+
+  - id: step_32
+    action: screenshot
+    description: Capture saved comment
+    screenshot: true
+
+  - id: step_33
+    action: verify
+    type: page_content
+    description: Verify comment was added
+    expected:
+      - "${RESOLUTION_COMMENT}"
+    not_expected:
+      - "Failed to add comment"
+      - "Error"
+    timeout_seconds: 10
+    screenshot: true
+
+  - id: step_34
+    action: scroll
+    direction: up
+    amount: 500
+    description: Scroll back up to ticket header
+    timeout_seconds: 5
+    screenshot: true
+
+  - id: step_35
+    action: screenshot
+    description: Capture ticket header area
+    screenshot: true
+
+  - id: step_36
+    action: click
+    target: "Workflow, Status, To Do, In Progress, [data-testid='status-field']"
+    description: Click on status to change workflow state
+    timeout_seconds: 10
+    screenshot: true
+    fallback:
+      action: click
+      target: "[data-testid='issue.views.issue-base.foundation.status.status-field-wrapper']"
+
+  - id: step_37
+    action: wait
+    duration_ms: 2000
+    description: Wait for status dropdown/transition menu
+    screenshot: false
+
+  - id: step_38
+    action: screenshot
+    description: Capture status transition options
+    screenshot: true
+
+  - id: step_39
+    action: click
+    target: "${RESOLUTION_TYPE}, Done, Resolved, Complete, [data-testid='done']"
+    description: Select Done/Resolved status
+    timeout_seconds: 10
+    screenshot: true
+    fallback:
+      action: click
+      target: "[data-value='Done'], [data-value='Resolved']"
+
+  - id: step_40
+    action: wait
+    duration_ms: 3000
+    description: Wait for status transition
+    screenshot: false
+
+  - id: step_41
+    action: screenshot
+    description: Capture status change result
+    screenshot: true
+
+  - id: step_42
+    action: conditional
+    condition: element_present
+    selector: "[data-testid='resolution-field'], #resolution, .resolution-field"
+    description: Check if resolution field dialog appears
+    if_true:
+      - action: click
+        target: "Done, Fixed, [data-value='Done']"
+        description: Select resolution type
+      - action: click
+        target: "Update, Submit, Save"
+        description: Confirm resolution
+    screenshot: true
+
+  - id: step_43
+    action: wait
+    duration_ms: 3000
+    description: Wait for resolution update
+    screenshot: false
+
+  - id: step_44
+    action: screenshot
+    description: Capture final ticket state
+    screenshot: true
+
+  - id: step_45
+    action: verify
+    type: page_content
+    description: Verify ticket is resolved
+    expected:
+      - "Done"
+      - "Resolved"
+      - "${TICKET_ID}"
+    not_expected:
+      - "To Do"
+      - "In Progress"
+      - "Failed to update"
+      - "Transition failed"
+    timeout_seconds: 15
+    screenshot: true
+
+  - id: step_46
+    action: screenshot
+    description: Final verification screenshot of resolved ticket
+    screenshot: true
+
+  - id: step_47
+    action: verify
+    type: ui_element
+    description: Final verification that ticket shows resolved status
+    expected:
+      - "Done"
+      - "Resolved"
+    timeout_seconds: 10
+    screenshot: true
+
+# Expected outcome of the test
+expected_outcome:
+  status: success
+  description: User successfully signed into Jira, navigated to assigned ticket, added a resolution comment, and changed ticket status to Done/Resolved
+
+# Pass/fail criteria
+pass_criteria:
+  - browser_launched: true
+  - jira_page_loaded: true
+  - login_successful: true
+  - ticket_found: true
+  - comment_added: true
+  - status_changed: true
+  - ticket_resolved: true
+
+fail_criteria:
+  - browser_failed_to_launch: true
+  - jira_page_failed_to_load: true
+  - login_failed: true
+  - ticket_not_found: true
+  - permission_denied: true
+  - comment_failed: true
+  - status_change_failed: true
+  - transition_blocked: true
+
+# Cleanup actions after test
+cleanup:
+  - action: close_app
+    target: firefox
+    description: Close the browser
+    force: false
+
+# Result artifacts to collect
+artifacts:
+  - type: screenshots
+    description: Screenshots of each major step
+  - type: execution_log
+    description: Step-by-step execution log
+  - type: ticket_state
+    description: Final ticket state JSON
+  - type: comment_history
+    description: Comment that was added to the ticket
+
+# Known issues and workarounds
+known_issues:
+  - issue: Jira may have 2FA/MFA enabled
+    workaround: Ensure test account has 2FA disabled or use API token authentication
+  - issue: SSO redirect may occur
+    workaround: Handle SSO login flow in conditional steps
+  - issue: Workflow transitions may require specific permissions
+    workaround: Ensure test account has permission to transition issues
+  - issue: Screen resolution may affect element visibility
+    workaround: Use scrolling to ensure elements are visible before interaction
+  - issue: Different Jira versions have different UI
+    workaround: Use multiple selector fallbacks for UI elements
+  - issue: Session timeout during test
+    workaround: Increase timeouts and add re-authentication step if needed
+
+# Rollback on failure
+rollback:
+  - action: close_app
+    target: firefox
+    force: true
+  - action: log
+    message: "Jira ticket resolution test failed - manual verification may be required"
