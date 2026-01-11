@@ -1,0 +1,949 @@
+# SSH Customer Environment Flow Configuration
+# Tests the ability to SSH into a remote customer environment and run diagnostics
+
+id: ssh-customer-env
+name: SSH Customer Environment Diagnostics
+description: Verifies support engineer can SSH into remote customer environment, run diagnostic commands, collect system information, and report findings
+category: support
+priority: high
+estimated_duration_seconds: 180
+
+# Metadata for test tracking
+metadata:
+  author: IT Operations Team
+  created: 2024-01-11
+  version: "1.0"
+  tags:
+    - support
+    - ssh
+    - remote-access
+    - diagnostics
+    - customer-environment
+    - troubleshooting
+    - terminal
+
+# Required configuration
+requirements:
+  persona: engineer
+  network: corporate
+  device: linux-desktop
+
+# Pre-conditions that must be true before test starts
+preconditions:
+  - network_connected: true
+  - ssh_client_installed: true
+  - ssh_key_configured: true
+  - customer_endpoint_reachable: true
+  - display_available: true
+  - terminal_available: true
+
+# Environment variables needed
+environment:
+  CUSTOMER_HOST: "customer-prod-01.example.com"
+  CUSTOMER_PORT: "22"
+  SSH_USER: "support-engineer"
+  SSH_KEY_PATH: "/home/user/.ssh/customer_support_key"
+  DIAGNOSTIC_OUTPUT_DIR: "/tmp/diagnostics"
+  CUSTOMER_TICKET_ID: "SUPPORT-12345"
+  JUMP_HOST: "bastion.example.com"
+  JUMP_USER: "support"
+
+# Test steps executed sequentially
+steps:
+  - id: step_1
+    action: open_app
+    target: terminal
+    description: Launch terminal application
+    timeout_seconds: 15
+    screenshot: true
+    expected_result: Terminal window opens successfully
+    retry:
+      count: 2
+      delay_ms: 3000
+
+  - id: step_2
+    action: wait
+    duration_ms: 2000
+    description: Wait for terminal to fully initialize
+    screenshot: false
+
+  - id: step_3
+    action: screenshot
+    description: Capture terminal initial state
+    screenshot: true
+
+  - id: step_4
+    action: verify
+    type: ui_element
+    description: Verify terminal is ready
+    expected:
+      - "$"
+      - "~"
+      - "bash"
+      - "user@"
+    timeout_seconds: 10
+    screenshot: true
+
+  - id: step_5
+    action: type
+    target: terminal
+    text: "mkdir -p ${DIAGNOSTIC_OUTPUT_DIR}"
+    description: Create local directory for diagnostic output
+    timeout_seconds: 5
+    screenshot: true
+
+  - id: step_6
+    action: press_key
+    key: Enter
+    description: Execute mkdir command
+    timeout_seconds: 5
+    screenshot: true
+
+  - id: step_7
+    action: wait
+    duration_ms: 1000
+    description: Wait for directory creation
+    screenshot: false
+
+  - id: step_8
+    action: type
+    target: terminal
+    text: "echo 'Starting diagnostics for ticket ${CUSTOMER_TICKET_ID}' > ${DIAGNOSTIC_OUTPUT_DIR}/session.log"
+    description: Initialize session log file
+    timeout_seconds: 5
+    screenshot: true
+
+  - id: step_9
+    action: press_key
+    key: Enter
+    description: Execute log initialization
+    timeout_seconds: 5
+    screenshot: true
+
+  - id: step_10
+    action: wait
+    duration_ms: 1000
+    description: Wait for log file creation
+    screenshot: false
+
+  - id: step_11
+    action: screenshot
+    description: Capture pre-connection state
+    screenshot: true
+
+  - id: step_12
+    action: type
+    target: terminal
+    text: "ssh-add -l"
+    description: Verify SSH keys are loaded
+    timeout_seconds: 5
+    screenshot: true
+
+  - id: step_13
+    action: press_key
+    key: Enter
+    description: Execute ssh-add check
+    timeout_seconds: 5
+    screenshot: true
+
+  - id: step_14
+    action: wait
+    duration_ms: 2000
+    description: Wait for SSH key list
+    screenshot: false
+
+  - id: step_15
+    action: screenshot
+    description: Capture SSH key status
+    screenshot: true
+
+  - id: step_16
+    action: verify
+    type: terminal_output
+    description: Verify SSH keys are available
+    expected:
+      - "RSA"
+      - "ED25519"
+      - "SHA256"
+      - "ssh"
+    not_expected:
+      - "agent has no identities"
+      - "Could not open"
+      - "Error"
+    timeout_seconds: 5
+    screenshot: true
+    fallback:
+      action: type
+      target: terminal
+      text: "ssh-add ${SSH_KEY_PATH}"
+
+  - id: step_17
+    action: type
+    target: terminal
+    text: "ssh -o StrictHostKeyChecking=accept-new -o ConnectTimeout=30 -J ${JUMP_USER}@${JUMP_HOST} ${SSH_USER}@${CUSTOMER_HOST}"
+    description: Initiate SSH connection through jump host to customer environment
+    timeout_seconds: 10
+    screenshot: true
+
+  - id: step_18
+    action: press_key
+    key: Enter
+    description: Execute SSH connection command
+    timeout_seconds: 5
+    screenshot: true
+
+  - id: step_19
+    action: wait
+    duration_ms: 15000
+    description: Wait for SSH connection to establish (may include jump host hop)
+    screenshot: false
+
+  - id: step_20
+    action: screenshot
+    description: Capture SSH connection attempt
+    screenshot: true
+
+  - id: step_21
+    action: conditional
+    condition: terminal_contains
+    match: "password:"
+    description: Handle password prompt if key auth fails
+    if_true:
+      - action: type
+        target: terminal
+        text: "${SSH_PASSWORD}"
+        description: Enter SSH password if required
+      - action: press_key
+        key: Enter
+      - action: wait
+        duration_ms: 5000
+    screenshot: true
+
+  - id: step_22
+    action: wait
+    duration_ms: 5000
+    description: Wait for shell prompt on remote system
+    screenshot: false
+
+  - id: step_23
+    action: screenshot
+    description: Capture remote shell state
+    screenshot: true
+
+  - id: step_24
+    action: verify
+    type: terminal_output
+    description: Verify SSH connection successful and logged into remote system
+    expected:
+      - "@"
+      - "$"
+      - "~"
+      - "customer"
+      - "prod"
+    not_expected:
+      - "Connection refused"
+      - "Connection timed out"
+      - "Permission denied"
+      - "No route to host"
+      - "Host key verification failed"
+    timeout_seconds: 15
+    screenshot: true
+
+  - id: step_25
+    action: type
+    target: terminal
+    text: "hostname && whoami && date"
+    description: Verify remote system identity and current user
+    timeout_seconds: 5
+    screenshot: true
+
+  - id: step_26
+    action: press_key
+    key: Enter
+    description: Execute identity verification commands
+    timeout_seconds: 5
+    screenshot: true
+
+  - id: step_27
+    action: wait
+    duration_ms: 2000
+    description: Wait for identity verification output
+    screenshot: false
+
+  - id: step_28
+    action: screenshot
+    description: Capture remote system identity
+    screenshot: true
+
+  - id: step_29
+    action: verify
+    type: terminal_output
+    description: Verify on correct remote system
+    expected:
+      - "customer"
+      - "support"
+      - "202"
+    timeout_seconds: 5
+    screenshot: true
+
+  - id: step_30
+    action: type
+    target: terminal
+    text: "echo '=== System Information ===' && uname -a"
+    description: Collect system kernel information
+    timeout_seconds: 5
+    screenshot: true
+
+  - id: step_31
+    action: press_key
+    key: Enter
+    description: Execute uname command
+    timeout_seconds: 5
+    screenshot: true
+
+  - id: step_32
+    action: wait
+    duration_ms: 2000
+    description: Wait for system info output
+    screenshot: false
+
+  - id: step_33
+    action: screenshot
+    description: Capture kernel information
+    screenshot: true
+
+  - id: step_34
+    action: type
+    target: terminal
+    text: "echo '=== CPU Information ===' && lscpu | head -20"
+    description: Collect CPU information
+    timeout_seconds: 5
+    screenshot: true
+
+  - id: step_35
+    action: press_key
+    key: Enter
+    description: Execute lscpu command
+    timeout_seconds: 5
+    screenshot: true
+
+  - id: step_36
+    action: wait
+    duration_ms: 2000
+    description: Wait for CPU info output
+    screenshot: false
+
+  - id: step_37
+    action: screenshot
+    description: Capture CPU information
+    screenshot: true
+
+  - id: step_38
+    action: type
+    target: terminal
+    text: "echo '=== Memory Information ===' && free -h"
+    description: Collect memory usage information
+    timeout_seconds: 5
+    screenshot: true
+
+  - id: step_39
+    action: press_key
+    key: Enter
+    description: Execute free command
+    timeout_seconds: 5
+    screenshot: true
+
+  - id: step_40
+    action: wait
+    duration_ms: 2000
+    description: Wait for memory info output
+    screenshot: false
+
+  - id: step_41
+    action: screenshot
+    description: Capture memory information
+    screenshot: true
+
+  - id: step_42
+    action: verify
+    type: terminal_output
+    description: Verify memory command executed successfully
+    expected:
+      - "Mem:"
+      - "Swap:"
+      - "total"
+      - "used"
+      - "free"
+    not_expected:
+      - "command not found"
+      - "Permission denied"
+    timeout_seconds: 5
+    screenshot: true
+
+  - id: step_43
+    action: type
+    target: terminal
+    text: "echo '=== Disk Usage ===' && df -h"
+    description: Collect disk usage information
+    timeout_seconds: 5
+    screenshot: true
+
+  - id: step_44
+    action: press_key
+    key: Enter
+    description: Execute df command
+    timeout_seconds: 5
+    screenshot: true
+
+  - id: step_45
+    action: wait
+    duration_ms: 2000
+    description: Wait for disk info output
+    screenshot: false
+
+  - id: step_46
+    action: screenshot
+    description: Capture disk usage information
+    screenshot: true
+
+  - id: step_47
+    action: verify
+    type: terminal_output
+    description: Verify disk usage output
+    expected:
+      - "Filesystem"
+      - "Size"
+      - "Used"
+      - "Avail"
+      - "Use%"
+      - "Mounted"
+    timeout_seconds: 5
+    screenshot: true
+
+  - id: step_48
+    action: type
+    target: terminal
+    text: "echo '=== Network Interfaces ===' && ip addr show | head -30"
+    description: Collect network interface information
+    timeout_seconds: 5
+    screenshot: true
+
+  - id: step_49
+    action: press_key
+    key: Enter
+    description: Execute ip addr command
+    timeout_seconds: 5
+    screenshot: true
+
+  - id: step_50
+    action: wait
+    duration_ms: 2000
+    description: Wait for network info output
+    screenshot: false
+
+  - id: step_51
+    action: screenshot
+    description: Capture network interface information
+    screenshot: true
+
+  - id: step_52
+    action: type
+    target: terminal
+    text: "echo '=== Running Services ===' && systemctl list-units --type=service --state=running | head -20"
+    description: List running services
+    timeout_seconds: 5
+    screenshot: true
+
+  - id: step_53
+    action: press_key
+    key: Enter
+    description: Execute systemctl command
+    timeout_seconds: 5
+    screenshot: true
+
+  - id: step_54
+    action: wait
+    duration_ms: 3000
+    description: Wait for service list output
+    screenshot: false
+
+  - id: step_55
+    action: screenshot
+    description: Capture running services
+    screenshot: true
+
+  - id: step_56
+    action: verify
+    type: terminal_output
+    description: Verify service list output
+    expected:
+      - "UNIT"
+      - "LOAD"
+      - "ACTIVE"
+      - "running"
+      - ".service"
+    not_expected:
+      - "command not found"
+    timeout_seconds: 5
+    screenshot: true
+    fallback:
+      action: type
+      target: terminal
+      text: "service --status-all 2>/dev/null | head -20"
+
+  - id: step_57
+    action: type
+    target: terminal
+    text: "echo '=== Recent System Logs ===' && journalctl -n 20 --no-pager 2>/dev/null || tail -20 /var/log/syslog 2>/dev/null || tail -20 /var/log/messages"
+    description: Collect recent system logs
+    timeout_seconds: 5
+    screenshot: true
+
+  - id: step_58
+    action: press_key
+    key: Enter
+    description: Execute log collection command
+    timeout_seconds: 5
+    screenshot: true
+
+  - id: step_59
+    action: wait
+    duration_ms: 3000
+    description: Wait for log output
+    screenshot: false
+
+  - id: step_60
+    action: screenshot
+    description: Capture recent system logs
+    screenshot: true
+
+  - id: step_61
+    action: type
+    target: terminal
+    text: "echo '=== Top Processes (CPU) ===' && ps aux --sort=-%cpu | head -10"
+    description: Identify top CPU-consuming processes
+    timeout_seconds: 5
+    screenshot: true
+
+  - id: step_62
+    action: press_key
+    key: Enter
+    description: Execute top CPU processes command
+    timeout_seconds: 5
+    screenshot: true
+
+  - id: step_63
+    action: wait
+    duration_ms: 2000
+    description: Wait for process list output
+    screenshot: false
+
+  - id: step_64
+    action: screenshot
+    description: Capture top CPU processes
+    screenshot: true
+
+  - id: step_65
+    action: type
+    target: terminal
+    text: "echo '=== Top Processes (Memory) ===' && ps aux --sort=-%mem | head -10"
+    description: Identify top memory-consuming processes
+    timeout_seconds: 5
+    screenshot: true
+
+  - id: step_66
+    action: press_key
+    key: Enter
+    description: Execute top memory processes command
+    timeout_seconds: 5
+    screenshot: true
+
+  - id: step_67
+    action: wait
+    duration_ms: 2000
+    description: Wait for memory process list output
+    screenshot: false
+
+  - id: step_68
+    action: screenshot
+    description: Capture top memory processes
+    screenshot: true
+
+  - id: step_69
+    action: type
+    target: terminal
+    text: "echo '=== Network Connectivity Test ===' && ping -c 4 8.8.8.8 2>&1 || echo 'Ping blocked'"
+    description: Test external network connectivity
+    timeout_seconds: 5
+    screenshot: true
+
+  - id: step_70
+    action: press_key
+    key: Enter
+    description: Execute ping test
+    timeout_seconds: 10
+    screenshot: true
+
+  - id: step_71
+    action: wait
+    duration_ms: 6000
+    description: Wait for ping results
+    screenshot: false
+
+  - id: step_72
+    action: screenshot
+    description: Capture network connectivity test results
+    screenshot: true
+
+  - id: step_73
+    action: type
+    target: terminal
+    text: "echo '=== DNS Resolution Test ===' && nslookup google.com 2>&1 || host google.com 2>&1 || echo 'DNS test tools unavailable'"
+    description: Test DNS resolution
+    timeout_seconds: 5
+    screenshot: true
+
+  - id: step_74
+    action: press_key
+    key: Enter
+    description: Execute DNS test
+    timeout_seconds: 10
+    screenshot: true
+
+  - id: step_75
+    action: wait
+    duration_ms: 3000
+    description: Wait for DNS test results
+    screenshot: false
+
+  - id: step_76
+    action: screenshot
+    description: Capture DNS resolution test results
+    screenshot: true
+
+  - id: step_77
+    action: type
+    target: terminal
+    text: "echo '=== Open Ports ===' && ss -tuln | head -20 || netstat -tuln | head -20"
+    description: List open network ports
+    timeout_seconds: 5
+    screenshot: true
+
+  - id: step_78
+    action: press_key
+    key: Enter
+    description: Execute port listing command
+    timeout_seconds: 5
+    screenshot: true
+
+  - id: step_79
+    action: wait
+    duration_ms: 2000
+    description: Wait for port listing output
+    screenshot: false
+
+  - id: step_80
+    action: screenshot
+    description: Capture open ports
+    screenshot: true
+
+  - id: step_81
+    action: type
+    target: terminal
+    text: "echo '=== Last Login Attempts ===' && last -10 2>/dev/null || echo 'Last command unavailable'"
+    description: Check recent login history
+    timeout_seconds: 5
+    screenshot: true
+
+  - id: step_82
+    action: press_key
+    key: Enter
+    description: Execute last command
+    timeout_seconds: 5
+    screenshot: true
+
+  - id: step_83
+    action: wait
+    duration_ms: 2000
+    description: Wait for login history output
+    screenshot: false
+
+  - id: step_84
+    action: screenshot
+    description: Capture login history
+    screenshot: true
+
+  - id: step_85
+    action: type
+    target: terminal
+    text: "echo '=== Failed Login Attempts ===' && grep -i 'failed' /var/log/auth.log 2>/dev/null | tail -10 || grep -i 'failed' /var/log/secure 2>/dev/null | tail -10 || echo 'No failed logins found or log unavailable'"
+    description: Check for failed login attempts (security diagnostic)
+    timeout_seconds: 5
+    screenshot: true
+
+  - id: step_86
+    action: press_key
+    key: Enter
+    description: Execute failed login check
+    timeout_seconds: 5
+    screenshot: true
+
+  - id: step_87
+    action: wait
+    duration_ms: 2000
+    description: Wait for failed login output
+    screenshot: false
+
+  - id: step_88
+    action: screenshot
+    description: Capture failed login attempts
+    screenshot: true
+
+  - id: step_89
+    action: type
+    target: terminal
+    text: "echo '=== System Uptime ===' && uptime"
+    description: Check system uptime and load averages
+    timeout_seconds: 5
+    screenshot: true
+
+  - id: step_90
+    action: press_key
+    key: Enter
+    description: Execute uptime command
+    timeout_seconds: 5
+    screenshot: true
+
+  - id: step_91
+    action: wait
+    duration_ms: 1000
+    description: Wait for uptime output
+    screenshot: false
+
+  - id: step_92
+    action: screenshot
+    description: Capture system uptime
+    screenshot: true
+
+  - id: step_93
+    action: verify
+    type: terminal_output
+    description: Verify uptime command executed
+    expected:
+      - "up"
+      - "load average"
+      - "user"
+    timeout_seconds: 5
+    screenshot: true
+
+  - id: step_94
+    action: type
+    target: terminal
+    text: "echo '=== Diagnostic Summary ===' && echo 'Diagnostics completed at:' && date && echo 'Ticket: ${CUSTOMER_TICKET_ID}'"
+    description: Generate diagnostic summary
+    timeout_seconds: 5
+    screenshot: true
+
+  - id: step_95
+    action: press_key
+    key: Enter
+    description: Execute summary command
+    timeout_seconds: 5
+    screenshot: true
+
+  - id: step_96
+    action: wait
+    duration_ms: 1000
+    description: Wait for summary output
+    screenshot: false
+
+  - id: step_97
+    action: screenshot
+    description: Capture diagnostic summary
+    screenshot: true
+
+  - id: step_98
+    action: type
+    target: terminal
+    text: "exit"
+    description: Exit SSH session and return to local shell
+    timeout_seconds: 5
+    screenshot: true
+
+  - id: step_99
+    action: press_key
+    key: Enter
+    description: Execute exit command
+    timeout_seconds: 5
+    screenshot: true
+
+  - id: step_100
+    action: wait
+    duration_ms: 3000
+    description: Wait for SSH session to close
+    screenshot: false
+
+  - id: step_101
+    action: screenshot
+    description: Capture return to local shell
+    screenshot: true
+
+  - id: step_102
+    action: verify
+    type: terminal_output
+    description: Verify returned to local shell
+    expected:
+      - "logout"
+      - "Connection to"
+      - "closed"
+      - "@"
+      - "$"
+    not_expected:
+      - "customer-prod"
+    timeout_seconds: 10
+    screenshot: true
+
+  - id: step_103
+    action: type
+    target: terminal
+    text: "echo 'SSH diagnostic session completed successfully' >> ${DIAGNOSTIC_OUTPUT_DIR}/session.log && echo 'Session ended at:' >> ${DIAGNOSTIC_OUTPUT_DIR}/session.log && date >> ${DIAGNOSTIC_OUTPUT_DIR}/session.log"
+    description: Finalize session log
+    timeout_seconds: 5
+    screenshot: true
+
+  - id: step_104
+    action: press_key
+    key: Enter
+    description: Execute session log finalization
+    timeout_seconds: 5
+    screenshot: true
+
+  - id: step_105
+    action: wait
+    duration_ms: 1000
+    description: Wait for log file update
+    screenshot: false
+
+  - id: step_106
+    action: screenshot
+    description: Final state screenshot
+    screenshot: true
+
+# Expected outcome of the test
+expected_outcome:
+  status: success
+  description: Support engineer successfully SSH'd into customer environment through jump host, executed comprehensive diagnostic commands, collected system information, and returned safely to local shell
+
+# Pass/fail criteria
+pass_criteria:
+  - terminal_launched: true
+  - ssh_keys_available: true
+  - ssh_connection_established: true
+  - remote_identity_verified: true
+  - system_info_collected: true
+  - cpu_info_collected: true
+  - memory_info_collected: true
+  - disk_info_collected: true
+  - network_info_collected: true
+  - service_list_collected: true
+  - log_samples_collected: true
+  - process_list_collected: true
+  - connectivity_tested: true
+  - dns_tested: true
+  - port_scan_completed: true
+  - login_history_checked: true
+  - uptime_verified: true
+  - ssh_session_closed_cleanly: true
+  - returned_to_local_shell: true
+
+fail_criteria:
+  - terminal_failed_to_launch: true
+  - ssh_key_not_found: true
+  - ssh_connection_refused: true
+  - ssh_connection_timeout: true
+  - ssh_permission_denied: true
+  - jump_host_unreachable: true
+  - host_key_verification_failed: true
+  - remote_command_permission_denied: true
+  - session_disconnected_unexpectedly: true
+  - network_error: true
+
+# Cleanup actions after test
+cleanup:
+  - action: run_command
+    command: "pkill -f 'ssh.*${CUSTOMER_HOST}' || true"
+    description: Kill any lingering SSH connections
+    ignore_errors: true
+  - action: run_command
+    command: "rm -rf ${DIAGNOSTIC_OUTPUT_DIR}"
+    description: Clean up local diagnostic output directory
+    ignore_errors: true
+    optional: true
+  - action: close_app
+    target: terminal
+    description: Close the terminal
+    force: false
+
+# Result artifacts to collect
+artifacts:
+  - type: screenshots
+    description: Screenshots of each diagnostic step
+  - type: execution_log
+    description: Step-by-step execution log with timing
+  - type: terminal_output
+    description: Complete terminal session output
+  - type: diagnostic_data
+    description: All collected system diagnostic information
+  - type: session_log
+    description: Session start/end timestamps and status
+
+# Known issues and workarounds
+known_issues:
+  - issue: SSH key authentication may fail requiring password
+    workaround: Conditional step handles password prompt if needed; ensure SSH agent has keys loaded
+  - issue: Jump host may have different SSH port or require separate authentication
+    workaround: Configure jump host details in environment variables; extend timeout for multi-hop connections
+  - issue: Some diagnostic commands may require sudo privileges
+    workaround: Support account should have limited sudo for diagnostic commands; commands use 2>/dev/null for permission issues
+  - issue: Different Linux distributions have different log locations
+    workaround: Commands try multiple log locations (journalctl, syslog, messages)
+  - issue: Network diagnostic tools (ping, nslookup) may be blocked or unavailable
+    workaround: Commands include fallback options and graceful failure messages
+  - issue: SSH session may timeout during long diagnostic runs
+    workaround: Keep session active with regular command execution; timeouts extended appropriately
+  - issue: Customer firewall may block certain diagnostic traffic
+    workaround: Diagnostic commands designed to work with limited network access
+  - issue: High system load may slow command execution
+    workaround: Extended timeouts for all commands; async collection not dependent on order
+
+# Rollback on failure
+rollback:
+  - action: press_key
+    key: ctrl+c
+    description: Interrupt any hanging command
+    ignore_errors: true
+  - action: type
+    target: terminal
+    text: "exit"
+    description: Attempt to exit SSH session
+    ignore_errors: true
+  - action: press_key
+    key: Enter
+    ignore_errors: true
+  - action: wait
+    duration_ms: 2000
+  - action: type
+    target: terminal
+    text: "exit"
+    description: Exit any nested shells
+    ignore_errors: true
+  - action: press_key
+    key: Enter
+    ignore_errors: true
+  - action: run_command
+    command: "pkill -f 'ssh.*${CUSTOMER_HOST}'"
+    description: Force kill SSH connection
+    ignore_errors: true
+  - action: close_app
+    target: terminal
+    force: true

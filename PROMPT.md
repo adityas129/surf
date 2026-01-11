@@ -38,7 +38,7 @@ Autonomous IT testing platform using E2B Linux sandboxes + Claude computer-use t
 - [x] `configs/flows/engineer/jira-resolve-ticket.yaml` - sign into Jira, resolve ticket
 - [x] `configs/flows/sales/airplane-wifi-gmail.yaml` - captive portal → Gmail → send email
 - [x] `configs/flows/sales/sfdc-access.yaml` - access Salesforce, verify dashboard
-- [ ] `configs/flows/support/ssh-customer-env.yaml` - SSH into remote, run diagnostics
+- [x] `configs/flows/support/ssh-customer-env.yaml` - SSH into remote, run diagnostics
 
 ## Architecture
 ```
