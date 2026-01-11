@@ -1,0 +1,3 @@
+2026-01-11 02:59:04,438 - ralph.adapter.kiro - WARNING - Kiro command 'kiro-cli' (and fallback) not found
+2026-01-11 02:59:04,439 - ralph.adapter.kiro - INFO - Kiro adapter initialized - Command: kiro-cli, Default timeout: 600s, Trust tools: True
+2026-01-11 02:59:05,753 - ralph.adapter.qchat - INFO - Q Chat adapter initialized - Command: q, Default timeout: 600s, Trust tools: True
