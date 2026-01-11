@@ -25,8 +25,8 @@ Autonomous IT testing platform using E2B Linux sandboxes + Claude computer-use t
 ### Configs
 - [x] `configs/personas/engineer.yaml` - VSCode, terminal, GitHub, Jira
 - [x] `configs/personas/sales.yaml` - Browser, Gmail, Salesforce
-- [ ] `configs/networks/corporate.yaml` - gambling.com blocked, low latency
-- [ ] `configs/networks/airplane-wifi.yaml` - high latency, captive portal
+- [x] `configs/networks/corporate.yaml` - gambling.com blocked, low latency
+- [x] `configs/networks/airplane-wifi.yaml` - high latency, captive portal
 - [ ] `configs/devices/linux-desktop.yaml` - E2B Linux sandbox
 
 ### Test Flows
