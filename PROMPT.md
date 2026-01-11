@@ -17,7 +17,7 @@ Autonomous IT testing platform using E2B Linux sandboxes + Claude computer-use t
 ### Infrastructure
 - [x] Create `/configs/` directory: `personas/`, `networks/`, `devices/`, `flows/`
 - [x] Create `/lib/test-runner.ts` - orchestrates test execution
-- [ ] Create `/lib/flow-executor.ts` - executes flow steps via Claude computer-use
+- [x] Create `/lib/flow-executor.ts` - executes flow steps via Claude computer-use
 - [ ] Create `/lib/network-simulator.ts` - applies network rules (iptables, latency)
 - [ ] Create `/app/api/test/route.ts` - API endpoint to trigger tests
 - [ ] Create `/lib/results-collector.ts` - captures screenshots + pass/fail
@@ -115,10 +115,24 @@ Created the main test orchestration module with:
 - Full TypeScript types for all config schemas and test results
 - SSE event types for real-time test progress streaming
 
+### Completed: `/lib/flow-executor.ts` (2024-01-11)
+Created the flow execution module that executes test steps via Claude computer-use:
+- `FlowExecutor` class that:
+  - Executes individual flow steps (open_app, navigate, type, click, key, wait, screenshot, verify, bash, close_app)
+  - Integrates with Claude computer-use API for intelligent action execution
+  - Uses `ResolutionScaler` for coordinate translation between model and desktop space
+  - Handles verification steps with Claude vision analysis
+  - Supports fallback actions and error handling
+  - Takes screenshots after each action
+- `createFlowExecutor` factory function for easy instantiation
+- Full TypeScript types for step execution results and verification
+- Added `logInfo` function to logger module
+
 ## Next Iteration Should Focus On
 
-Creating `/lib/flow-executor.ts` - executes flow steps via Claude computer-use. This module should:
-1. Take YAML flow step configs and translate them to Claude computer-use actions
-2. Handle different action types: open_app, navigate, type, click, verify, wait, screenshot
-3. Integrate with existing `lib/streaming/anthropic.ts` for Claude API calls
-4. Return step results with screenshots and verification status
+Creating `/lib/network-simulator.ts` - applies network rules (iptables, latency). This module should:
+1. Apply iptables rules for blocking domains
+2. Simulate network latency using tc (traffic control)
+3. Configure packet loss and bandwidth throttling
+4. Support captive portal simulation
+5. Provide DNS configuration
