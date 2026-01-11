@@ -20,7 +20,7 @@ Autonomous IT testing platform using E2B Linux sandboxes + Claude computer-use t
 - [x] Create `/lib/flow-executor.ts` - executes flow steps via Claude computer-use
 - [x] Create `/lib/network-simulator.ts` - applies network rules (iptables, latency)
 - [x] Create `/app/api/test/route.ts` - API endpoint to trigger tests
-- [ ] Create `/lib/results-collector.ts` - captures screenshots + pass/fail
+- [x] Create `/lib/results-collector.ts` - captures screenshots + pass/fail
 
 ### Configs
 - [x] `configs/personas/engineer.yaml` - VSCode, terminal, GitHub, Jira
@@ -160,11 +160,25 @@ Created the REST API endpoint to trigger IT automation tests:
 - Integration with existing logger and config utilities
 - Installed missing `framer-motion` and `@radix-ui/react-slot` dependencies for build
 
+### Completed: `/lib/results-collector.ts` (2025-01-11)
+Created the results collection module to capture and manage test execution results:
+- `ResultsCollector` class that:
+  - Captures screenshots at each step with configurable format (png/jpeg/webp) and quality
+  - Generates detailed test execution logs with timestamps and log levels
+  - Creates structured result files: `result.json`, `metadata.json`, `execution.log`
+  - Generates comprehensive HTML reports with dark theme styling, step details, screenshots gallery, and lightbox viewer
+  - Provides querying/filtering of past test results by flowId, status, date range, persona, network
+  - Supports pagination (limit/offset) and sorting (timestamp/duration/status)
+  - Aggregates statistics across multiple runs (pass rate, fail rate, by flow/network/persona)
+  - Automatic cleanup of old results based on `maxResultsToKeep` option
+  - Saves run summaries with combined HTML reports for multi-test runs
+- `createResultsCollector` factory function for easy instantiation
+- Global `resultsCollector` singleton instance
+- Full TypeScript types for screenshots, execution logs, artifacts, metadata, and query options
+
 ## Next Iteration Should Focus On
 
-Creating `/lib/results-collector.ts` - Results collector module to:
-1. Capture screenshots at each step with configurable quality/format
-2. Generate test execution logs with timestamps
-3. Create structured result files (JSON, HTML report)
-4. Support result aggregation across multiple test runs
-5. Provide methods to query/filter past test results
+All infrastructure tasks are now complete! Next steps should focus on:
+1. Integration testing - verify the full flow works end-to-end
+2. Success criteria validation - test the API endpoint with sample flows
+3. Documentation - update README with usage instructions
