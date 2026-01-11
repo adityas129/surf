@@ -18,7 +18,7 @@ Autonomous IT testing platform using E2B Linux sandboxes + Claude computer-use t
 - [x] Create `/configs/` directory: `personas/`, `networks/`, `devices/`, `flows/`
 - [x] Create `/lib/test-runner.ts` - orchestrates test execution
 - [x] Create `/lib/flow-executor.ts` - executes flow steps via Claude computer-use
-- [ ] Create `/lib/network-simulator.ts` - applies network rules (iptables, latency)
+- [x] Create `/lib/network-simulator.ts` - applies network rules (iptables, latency)
 - [ ] Create `/app/api/test/route.ts` - API endpoint to trigger tests
 - [ ] Create `/lib/results-collector.ts` - captures screenshots + pass/fail
 
@@ -128,11 +128,26 @@ Created the flow execution module that executes test steps via Claude computer-u
 - Full TypeScript types for step execution results and verification
 - Added `logInfo` function to logger module
 
+### Completed: `/lib/network-simulator.ts` (2024-01-11)
+Created the network simulation module that applies network rules to E2B sandboxes:
+- `NetworkSimulator` class that:
+  - Blocks domains via /etc/hosts and iptables rules
+  - Applies traffic control (tc/netem) for latency, jitter, packet loss, and bandwidth throttling
+  - Configures DNS servers and search domains
+  - Sets up proxy configuration (HTTP/HTTPS with no_proxy support)
+  - Simulates captive portals with redirect rules and auth flow
+  - Applies firewall rules from NetworkConfig
+  - Supports network issue simulation (disconnect, high latency, packet loss)
+  - Provides reset functionality to remove all applied rules
+- `createNetworkSimulator` factory function for easy instantiation
+- Utility functions: `generateIptablesRules`, `generateTcCommands`
+- Full TypeScript types for results, applied rules, and captive portal state
+
 ## Next Iteration Should Focus On
 
-Creating `/lib/network-simulator.ts` - applies network rules (iptables, latency). This module should:
-1. Apply iptables rules for blocking domains
-2. Simulate network latency using tc (traffic control)
-3. Configure packet loss and bandwidth throttling
-4. Support captive portal simulation
-5. Provide DNS configuration
+Creating `/app/api/test/route.ts` - API endpoint to trigger tests. This should:
+1. Accept POST requests with test configuration (flow, persona, network, device)
+2. Validate request parameters
+3. Use TestRunner to execute tests
+4. Stream SSE events for real-time progress updates
+5. Return test results with pass/fail status and screenshots
