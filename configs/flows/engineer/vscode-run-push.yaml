@@ -1,0 +1,712 @@
+# VSCode Run and Push Flow Configuration
+# Tests the ability to write code in VSCode, run it locally, and push to GitHub
+
+id: vscode-run-push
+name: VSCode Code Development and GitHub Push
+description: Verifies user can write code in VSCode, run/test it locally, commit changes, and push to GitHub repository
+category: engineer
+priority: high
+estimated_duration_seconds: 180
+
+# Metadata for test tracking
+metadata:
+  author: IT Operations Team
+  created: 2024-01-11
+  version: "1.0"
+  tags:
+    - development
+    - version-control
+    - git
+    - github
+    - vscode
+    - productivity
+
+# Required configuration
+requirements:
+  persona: engineer
+  network: corporate
+  device: linux-desktop
+
+# Pre-conditions that must be true before test starts
+preconditions:
+  - network_connected: true
+  - vscode_installed: true
+  - git_installed: true
+  - git_configured: true
+  - github_authenticated: true
+  - display_available: true
+  - terminal_available: true
+
+# Environment variables needed
+environment:
+  GITHUB_REPO: "test-automation/sample-project"
+  PROJECT_PATH: "/home/user/projects/sample-project"
+  TEST_FILE: "src/test-feature.js"
+  COMMIT_MESSAGE: "Add test feature from IT automation"
+  BRANCH_NAME: "feature/it-automation-test"
+
+# Test steps executed sequentially
+steps:
+  - id: step_1
+    action: open_app
+    target: vscode
+    description: Launch Visual Studio Code
+    timeout_seconds: 30
+    screenshot: true
+    expected_result: VSCode window opens successfully
+    retry:
+      count: 2
+      delay_ms: 5000
+
+  - id: step_2
+    action: wait
+    duration_ms: 5000
+    description: Wait for VSCode to fully initialize
+    screenshot: false
+
+  - id: step_3
+    action: screenshot
+    description: Capture VSCode initial state
+    screenshot: true
+
+  - id: step_4
+    action: verify
+    type: ui_element
+    description: Verify VSCode is loaded
+    expected:
+      - "Explorer"
+      - "Welcome"
+      - "Visual Studio Code"
+    not_expected:
+      - "Error"
+      - "Cannot start"
+      - "Extension host terminated"
+    timeout_seconds: 10
+    screenshot: true
+
+  - id: step_5
+    action: keyboard_shortcut
+    keys: ["ctrl", "shift", "p"]
+    description: Open command palette
+    timeout_seconds: 5
+    screenshot: true
+    expected_result: Command palette opens
+
+  - id: step_6
+    action: wait
+    duration_ms: 1000
+    description: Wait for command palette to appear
+    screenshot: false
+
+  - id: step_7
+    action: type
+    target: command_palette
+    text: "Git: Clone"
+    description: Type Git Clone command
+    timeout_seconds: 5
+    screenshot: true
+
+  - id: step_8
+    action: press_key
+    key: Enter
+    description: Select Git Clone command
+    timeout_seconds: 5
+    screenshot: true
+
+  - id: step_9
+    action: wait
+    duration_ms: 2000
+    description: Wait for clone URL input
+    screenshot: false
+
+  - id: step_10
+    action: type
+    target: input_box
+    text: "https://github.com/${GITHUB_REPO}.git"
+    description: Enter GitHub repository URL
+    timeout_seconds: 10
+    screenshot: true
+
+  - id: step_11
+    action: press_key
+    key: Enter
+    description: Confirm repository URL
+    timeout_seconds: 5
+    screenshot: true
+
+  - id: step_12
+    action: wait
+    duration_ms: 3000
+    description: Wait for folder selection dialog
+    screenshot: false
+
+  - id: step_13
+    action: click
+    target: "Select Repository Location"
+    description: Select location for cloned repository
+    timeout_seconds: 10
+    screenshot: true
+    fallback:
+      action: type
+      target: folder_path
+      text: "${PROJECT_PATH}"
+
+  - id: step_14
+    action: wait
+    duration_ms: 15000
+    description: Wait for repository to clone
+    screenshot: false
+
+  - id: step_15
+    action: screenshot
+    description: Capture clone progress/completion
+    screenshot: true
+
+  - id: step_16
+    action: click
+    target: "Open"
+    description: Open the cloned repository
+    timeout_seconds: 10
+    screenshot: true
+    expected_result: Repository opens in VSCode
+    fallback:
+      action: click
+      target: "Open in New Window"
+
+  - id: step_17
+    action: wait
+    duration_ms: 5000
+    description: Wait for project to load
+    screenshot: false
+
+  - id: step_18
+    action: screenshot
+    description: Capture project explorer
+    screenshot: true
+
+  - id: step_19
+    action: verify
+    type: ui_element
+    description: Verify project is loaded
+    expected:
+      - "Explorer"
+      - "src"
+      - "package.json"
+    timeout_seconds: 10
+    screenshot: true
+
+  - id: step_20
+    action: keyboard_shortcut
+    keys: ["ctrl", "shift", "p"]
+    description: Open command palette for new branch
+    timeout_seconds: 5
+    screenshot: true
+
+  - id: step_21
+    action: type
+    target: command_palette
+    text: "Git: Create Branch"
+    description: Type create branch command
+    timeout_seconds: 5
+    screenshot: true
+
+  - id: step_22
+    action: press_key
+    key: Enter
+    description: Select create branch command
+    timeout_seconds: 5
+    screenshot: true
+
+  - id: step_23
+    action: wait
+    duration_ms: 1000
+    description: Wait for branch name input
+    screenshot: false
+
+  - id: step_24
+    action: type
+    target: input_box
+    text: "${BRANCH_NAME}"
+    description: Enter new branch name
+    timeout_seconds: 5
+    screenshot: true
+
+  - id: step_25
+    action: press_key
+    key: Enter
+    description: Confirm branch creation
+    timeout_seconds: 5
+    screenshot: true
+
+  - id: step_26
+    action: wait
+    duration_ms: 2000
+    description: Wait for branch to be created
+    screenshot: false
+
+  - id: step_27
+    action: screenshot
+    description: Capture new branch status
+    screenshot: true
+
+  - id: step_28
+    action: keyboard_shortcut
+    keys: ["ctrl", "n"]
+    description: Create new file
+    timeout_seconds: 5
+    screenshot: true
+    expected_result: New untitled file opens
+
+  - id: step_29
+    action: wait
+    duration_ms: 1000
+    description: Wait for new file editor
+    screenshot: false
+
+  - id: step_30
+    action: type
+    target: editor
+    text: |
+      // Test feature for IT automation verification
+      // Created by automated test runner
+
+      function testFeature() {
+        console.log('IT Automation Test Feature');
+        return {
+          status: 'success',
+          message: 'Feature is working correctly',
+          timestamp: new Date().toISOString()
+        };
+      }
+
+      // Run the test
+      const result = testFeature();
+      console.log('Result:', JSON.stringify(result, null, 2));
+
+      module.exports = { testFeature };
+    description: Write test code
+    timeout_seconds: 15
+    screenshot: true
+    expected_result: Code is typed in the editor
+
+  - id: step_31
+    action: screenshot
+    description: Capture written code
+    screenshot: true
+
+  - id: step_32
+    action: keyboard_shortcut
+    keys: ["ctrl", "s"]
+    description: Open save dialog
+    timeout_seconds: 5
+    screenshot: true
+
+  - id: step_33
+    action: wait
+    duration_ms: 1000
+    description: Wait for save dialog
+    screenshot: false
+
+  - id: step_34
+    action: type
+    target: file_name_input
+    text: "${PROJECT_PATH}/${TEST_FILE}"
+    description: Enter file path for saving
+    timeout_seconds: 10
+    screenshot: true
+    fallback:
+      action: type
+      target: save_dialog
+      text: "${TEST_FILE}"
+
+  - id: step_35
+    action: press_key
+    key: Enter
+    description: Confirm save
+    timeout_seconds: 5
+    screenshot: true
+    expected_result: File is saved
+
+  - id: step_36
+    action: wait
+    duration_ms: 2000
+    description: Wait for file to save
+    screenshot: false
+
+  - id: step_37
+    action: screenshot
+    description: Capture saved file in explorer
+    screenshot: true
+
+  - id: step_38
+    action: verify
+    type: ui_element
+    description: Verify file is saved
+    expected:
+      - "${TEST_FILE}"
+      - "test-feature.js"
+    timeout_seconds: 5
+    screenshot: true
+
+  - id: step_39
+    action: keyboard_shortcut
+    keys: ["ctrl", "`"]
+    description: Open integrated terminal
+    timeout_seconds: 5
+    screenshot: true
+    expected_result: Terminal panel opens
+
+  - id: step_40
+    action: wait
+    duration_ms: 2000
+    description: Wait for terminal to initialize
+    screenshot: false
+
+  - id: step_41
+    action: screenshot
+    description: Capture terminal panel
+    screenshot: true
+
+  - id: step_42
+    action: verify
+    type: ui_element
+    description: Verify terminal is open
+    expected:
+      - "Terminal"
+      - "bash"
+      - "$"
+    timeout_seconds: 5
+    screenshot: true
+
+  - id: step_43
+    action: type
+    target: terminal
+    text: "node ${TEST_FILE}"
+    description: Run the test file with Node.js
+    timeout_seconds: 5
+    screenshot: true
+
+  - id: step_44
+    action: press_key
+    key: Enter
+    description: Execute the command
+    timeout_seconds: 5
+    screenshot: true
+
+  - id: step_45
+    action: wait
+    duration_ms: 3000
+    description: Wait for code execution
+    screenshot: false
+
+  - id: step_46
+    action: screenshot
+    description: Capture execution output
+    screenshot: true
+
+  - id: step_47
+    action: verify
+    type: terminal_output
+    description: Verify code executed successfully
+    expected:
+      - "IT Automation Test Feature"
+      - "success"
+      - "Feature is working correctly"
+    not_expected:
+      - "Error"
+      - "SyntaxError"
+      - "ReferenceError"
+      - "not found"
+    timeout_seconds: 10
+    screenshot: true
+
+  - id: step_48
+    action: keyboard_shortcut
+    keys: ["ctrl", "shift", "g"]
+    description: Open Source Control panel
+    timeout_seconds: 5
+    screenshot: true
+    expected_result: Git Source Control panel opens
+
+  - id: step_49
+    action: wait
+    duration_ms: 2000
+    description: Wait for git panel to load
+    screenshot: false
+
+  - id: step_50
+    action: screenshot
+    description: Capture source control panel
+    screenshot: true
+
+  - id: step_51
+    action: verify
+    type: ui_element
+    description: Verify changes are detected
+    expected:
+      - "Changes"
+      - "${TEST_FILE}"
+      - "Source Control"
+    timeout_seconds: 10
+    screenshot: true
+
+  - id: step_52
+    action: click
+    target: "Stage All Changes"
+    description: Stage all changed files
+    timeout_seconds: 5
+    screenshot: true
+    expected_result: Files are staged
+    fallback:
+      action: click
+      target: "+"
+
+  - id: step_53
+    action: wait
+    duration_ms: 1000
+    description: Wait for staging
+    screenshot: false
+
+  - id: step_54
+    action: screenshot
+    description: Capture staged changes
+    screenshot: true
+
+  - id: step_55
+    action: verify
+    type: ui_element
+    description: Verify files are staged
+    expected:
+      - "Staged Changes"
+      - "${TEST_FILE}"
+    timeout_seconds: 5
+    screenshot: true
+
+  - id: step_56
+    action: click
+    target: commit_message_input
+    description: Click on commit message input
+    timeout_seconds: 5
+    screenshot: true
+    fallback:
+      action: click
+      target: "Message (press Ctrl+Enter to commit)"
+
+  - id: step_57
+    action: type
+    target: commit_message_input
+    text: "${COMMIT_MESSAGE}"
+    description: Enter commit message
+    timeout_seconds: 5
+    screenshot: true
+
+  - id: step_58
+    action: screenshot
+    description: Capture commit message
+    screenshot: true
+
+  - id: step_59
+    action: keyboard_shortcut
+    keys: ["ctrl", "Enter"]
+    description: Commit the changes
+    timeout_seconds: 10
+    screenshot: true
+    expected_result: Changes are committed
+
+  - id: step_60
+    action: wait
+    duration_ms: 3000
+    description: Wait for commit to complete
+    screenshot: false
+
+  - id: step_61
+    action: screenshot
+    description: Capture post-commit state
+    screenshot: true
+
+  - id: step_62
+    action: verify
+    type: ui_element
+    description: Verify commit was successful
+    expected:
+      - "Publish Branch"
+      - "Sync Changes"
+    not_expected:
+      - "Commit failed"
+      - "Error"
+    timeout_seconds: 10
+    screenshot: true
+
+  - id: step_63
+    action: click
+    target: "Publish Branch"
+    description: Push branch to GitHub
+    timeout_seconds: 30
+    screenshot: true
+    expected_result: Branch is pushed to remote
+    fallback:
+      action: click
+      target: "Sync Changes"
+
+  - id: step_64
+    action: wait
+    duration_ms: 10000
+    description: Wait for push to complete
+    screenshot: false
+
+  - id: step_65
+    action: screenshot
+    description: Capture push completion
+    screenshot: true
+
+  - id: step_66
+    action: verify
+    type: ui_element
+    description: Verify push was successful
+    expected:
+      - "Sync"
+    not_expected:
+      - "Push failed"
+      - "Authentication failed"
+      - "rejected"
+      - "Error"
+    timeout_seconds: 15
+    screenshot: true
+
+  - id: step_67
+    action: open_app
+    target: firefox
+    description: Open browser to verify on GitHub
+    timeout_seconds: 10
+    screenshot: true
+
+  - id: step_68
+    action: wait
+    duration_ms: 3000
+    description: Wait for browser to open
+    screenshot: false
+
+  - id: step_69
+    action: navigate
+    url: "https://github.com/${GITHUB_REPO}/tree/${BRANCH_NAME}"
+    description: Navigate to GitHub branch
+    timeout_seconds: 20
+    screenshot: true
+
+  - id: step_70
+    action: wait
+    duration_ms: 5000
+    description: Wait for GitHub page to load
+    screenshot: false
+
+  - id: step_71
+    action: screenshot
+    description: Capture GitHub branch page
+    screenshot: true
+
+  - id: step_72
+    action: verify
+    type: page_content
+    description: Verify branch and commit on GitHub
+    expected:
+      - "${BRANCH_NAME}"
+      - "${COMMIT_MESSAGE}"
+      - "${TEST_FILE}"
+    not_expected:
+      - "404"
+      - "Page not found"
+      - "branch not found"
+    timeout_seconds: 15
+    screenshot: true
+
+  - id: step_73
+    action: screenshot
+    description: Final verification screenshot
+    screenshot: true
+
+# Expected outcome of the test
+expected_outcome:
+  status: success
+  description: User successfully wrote code in VSCode, ran it locally with passing output, committed changes, and pushed to GitHub repository
+
+# Pass/fail criteria
+pass_criteria:
+  - vscode_launched: true
+  - repository_cloned: true
+  - branch_created: true
+  - code_written: true
+  - file_saved: true
+  - code_executed_successfully: true
+  - changes_staged: true
+  - commit_created: true
+  - push_completed: true
+  - verified_on_github: true
+
+fail_criteria:
+  - vscode_failed_to_launch: true
+  - clone_failed: true
+  - branch_creation_failed: true
+  - code_execution_error: true
+  - commit_failed: true
+  - push_failed: true
+  - github_verification_failed: true
+  - authentication_error: true
+
+# Cleanup actions after test
+cleanup:
+  - action: close_app
+    target: firefox
+    description: Close the browser
+    optional: true
+  - action: run_command
+    command: "cd ${PROJECT_PATH} && git checkout main && git branch -D ${BRANCH_NAME}"
+    description: Delete test branch locally
+    ignore_errors: true
+  - action: close_terminal
+    description: Close the integrated terminal
+    optional: true
+  - action: close_app
+    target: vscode
+    description: Close Visual Studio Code
+    force: false
+
+# Result artifacts to collect
+artifacts:
+  - type: screenshots
+    description: Screenshots of each major step
+  - type: execution_log
+    description: Step-by-step execution log
+  - type: terminal_output
+    description: Code execution output from terminal
+  - type: git_log
+    description: Git commit and push logs
+
+# Known issues and workarounds
+known_issues:
+  - issue: VSCode may show extension recommendations on startup
+    workaround: Close any notification dialogs before proceeding
+  - issue: Git authentication may require token or SSH key
+    workaround: Ensure GitHub credentials are configured in git credential manager
+  - issue: Repository may already exist locally
+    workaround: Skip clone step if project folder exists with .git directory
+  - issue: Branch may already exist
+    workaround: Use unique branch name with timestamp suffix
+  - issue: Network latency may affect GitHub operations
+    workaround: Increase timeout for clone and push operations
+
+# Rollback on failure
+rollback:
+  - action: run_command
+    command: "cd ${PROJECT_PATH} && git reset --hard HEAD~1"
+    description: Reset last commit if push failed
+    ignore_errors: true
+  - action: run_command
+    command: "cd ${PROJECT_PATH} && git checkout main"
+    description: Return to main branch
+    ignore_errors: true
+  - action: close_app
+    target: vscode
+    force: true
+  - action: close_app
+    target: firefox
+    force: true
