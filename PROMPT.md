@@ -16,7 +16,7 @@ Autonomous IT testing platform using E2B Linux sandboxes + Claude computer-use t
 
 ### Infrastructure
 - [x] Create `/configs/` directory: `personas/`, `networks/`, `devices/`, `flows/`
-- [ ] Create `/lib/test-runner.ts` - orchestrates test execution
+- [x] Create `/lib/test-runner.ts` - orchestrates test execution
 - [ ] Create `/lib/flow-executor.ts` - executes flow steps via Claude computer-use
 - [ ] Create `/lib/network-simulator.ts` - applies network rules (iptables, latency)
 - [ ] Create `/app/api/test/route.ts` - API endpoint to trigger tests
