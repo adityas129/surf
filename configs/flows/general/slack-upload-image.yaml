@@ -1,0 +1,372 @@
+# Slack Upload Image Flow Configuration
+# Tests the ability to open Slack, upload an image, and send it in a channel
+
+id: slack-upload-image
+name: Slack Image Upload and Send
+description: Verifies user can open Slack, select a channel, upload an image, and send it successfully
+category: general
+priority: high
+estimated_duration_seconds: 90
+
+# Metadata for test tracking
+metadata:
+  author: IT Operations Team
+  created: 2024-01-11
+  version: "1.0"
+  tags:
+    - collaboration
+    - messaging
+    - file-sharing
+    - productivity
+    - slack
+
+# Required configuration
+requirements:
+  persona: engineer
+  network: corporate
+  device: linux-desktop
+
+# Pre-conditions that must be true before test starts
+preconditions:
+  - network_connected: true
+  - slack_installed: true
+  - display_available: true
+  - test_image_available: true
+
+# Environment variables needed
+environment:
+  SLACK_WORKSPACE: "test-workspace"
+  SLACK_CHANNEL: "general"
+  SLACK_TEST_IMAGE_PATH: "/home/user/test-files/test-image.png"
+  SLACK_MESSAGE: "Test image upload from IT automation"
+
+# Test steps executed sequentially
+steps:
+  - id: step_1
+    action: open_app
+    target: slack
+    description: Launch Slack application
+    timeout_seconds: 20
+    screenshot: true
+    expected_result: Slack application window opens successfully
+    retry:
+      count: 2
+      delay_ms: 3000
+
+  - id: step_2
+    action: wait
+    duration_ms: 5000
+    description: Wait for Slack to fully initialize and connect
+    screenshot: false
+
+  - id: step_3
+    action: screenshot
+    description: Capture Slack home screen
+    screenshot: true
+
+  - id: step_4
+    action: verify
+    type: ui_element
+    description: Verify Slack is loaded and connected
+    expected:
+      - "Channels"
+      - "Direct messages"
+      - "Apps"
+    not_expected:
+      - "Unable to connect"
+      - "Connection failed"
+      - "Sign in"
+    timeout_seconds: 15
+    screenshot: true
+
+  - id: step_5
+    action: click
+    target: "Channels"
+    description: Expand Channels section if collapsed
+    timeout_seconds: 5
+    screenshot: true
+    optional: true
+
+  - id: step_6
+    action: click
+    target: "${SLACK_CHANNEL}"
+    description: Click on the target channel to open it
+    timeout_seconds: 10
+    screenshot: true
+    expected_result: Channel opens and message history is visible
+    fallback:
+      action: type
+      target: search_box
+      text: "${SLACK_CHANNEL}"
+      then:
+        action: click
+        target: "${SLACK_CHANNEL}"
+
+  - id: step_7
+    action: wait
+    duration_ms: 2000
+    description: Wait for channel to load
+    screenshot: false
+
+  - id: step_8
+    action: screenshot
+    description: Capture channel view
+    screenshot: true
+
+  - id: step_9
+    action: verify
+    type: ui_element
+    description: Verify channel is open
+    expected:
+      - "${SLACK_CHANNEL}"
+      - "Message"
+    timeout_seconds: 5
+    screenshot: true
+
+  - id: step_10
+    action: click
+    target: message_input
+    description: Click on the message input field
+    timeout_seconds: 5
+    screenshot: true
+    expected_result: Message input field is focused
+    fallback:
+      action: click
+      target: "Message ${SLACK_CHANNEL}"
+
+  - id: step_11
+    action: click
+    target: attachment_button
+    description: Click the attachment/plus button to open upload options
+    timeout_seconds: 10
+    screenshot: true
+    expected_result: Attachment options menu appears
+    fallback:
+      action: click
+      target: "+"
+
+  - id: step_12
+    action: wait
+    duration_ms: 1000
+    description: Wait for attachment menu to appear
+    screenshot: false
+
+  - id: step_13
+    action: screenshot
+    description: Capture attachment options menu
+    screenshot: true
+
+  - id: step_14
+    action: click
+    target: "Upload from your computer"
+    description: Select upload from computer option
+    timeout_seconds: 5
+    screenshot: true
+    expected_result: File picker dialog opens
+    fallback:
+      action: click
+      target: "Upload a file"
+
+  - id: step_15
+    action: wait
+    duration_ms: 2000
+    description: Wait for file picker to open
+    screenshot: false
+
+  - id: step_16
+    action: screenshot
+    description: Capture file picker dialog
+    screenshot: true
+
+  - id: step_17
+    action: type
+    target: file_path_input
+    text: "${SLACK_TEST_IMAGE_PATH}"
+    description: Enter the path to the test image
+    timeout_seconds: 10
+    screenshot: true
+    expected_result: File path is entered
+    fallback:
+      action: navigate_file_picker
+      path: "${SLACK_TEST_IMAGE_PATH}"
+
+  - id: step_18
+    action: click
+    target: "Open"
+    description: Click Open to select the file
+    timeout_seconds: 5
+    screenshot: true
+    expected_result: File is selected and upload preview appears
+    fallback:
+      action: press_key
+      key: Enter
+
+  - id: step_19
+    action: wait
+    duration_ms: 3000
+    description: Wait for file upload preview to appear
+    screenshot: false
+
+  - id: step_20
+    action: screenshot
+    description: Capture file upload preview
+    screenshot: true
+
+  - id: step_21
+    action: verify
+    type: ui_element
+    description: Verify file upload preview is shown
+    expected:
+      - "test-image"
+      - "Add a message"
+      - "Upload"
+    timeout_seconds: 10
+    screenshot: true
+
+  - id: step_22
+    action: click
+    target: "Add a message"
+    description: Click to add a message with the image
+    timeout_seconds: 5
+    screenshot: true
+    optional: true
+
+  - id: step_23
+    action: type
+    target: message_with_file_input
+    text: "${SLACK_MESSAGE}"
+    description: Type a message to accompany the image
+    timeout_seconds: 5
+    screenshot: true
+    expected_result: Message is typed in the input field
+    fallback:
+      action: type
+      target: message_input
+      text: "${SLACK_MESSAGE}"
+
+  - id: step_24
+    action: screenshot
+    description: Capture message with file ready to send
+    screenshot: true
+
+  - id: step_25
+    action: click
+    target: "Upload"
+    description: Click Upload/Send to send the image with message
+    timeout_seconds: 15
+    screenshot: true
+    expected_result: Image is uploaded and sent to channel
+    fallback:
+      action: press_key
+      key: Enter
+      modifier: ctrl
+
+  - id: step_26
+    action: wait
+    duration_ms: 5000
+    description: Wait for upload to complete and message to appear
+    screenshot: false
+
+  - id: step_27
+    action: screenshot
+    description: Capture channel after image is sent
+    screenshot: true
+
+  - id: step_28
+    action: verify
+    type: ui_element
+    description: Verify image was sent successfully
+    expected:
+      - "test-image"
+      - "${SLACK_MESSAGE}"
+    not_expected:
+      - "Upload failed"
+      - "Error"
+      - "Could not upload"
+    timeout_seconds: 10
+    screenshot: true
+
+  - id: step_29
+    action: scroll
+    direction: down
+    target: message_list
+    amount: 100
+    description: Scroll to ensure the sent message is visible
+    timeout_seconds: 5
+    screenshot: true
+    optional: true
+
+  - id: step_30
+    action: screenshot
+    description: Capture final state showing sent image
+    screenshot: true
+
+  - id: step_31
+    action: verify
+    type: visual
+    description: Verify image thumbnail is displayed in channel
+    visual_check: image_thumbnail_visible
+    timeout_seconds: 5
+    screenshot: true
+
+# Expected outcome of the test
+expected_outcome:
+  status: success
+  description: User successfully opened Slack, navigated to channel, uploaded an image with a message, and the message appeared in the channel
+
+# Pass/fail criteria
+pass_criteria:
+  - slack_launched: true
+  - channel_opened: true
+  - file_picker_accessed: true
+  - image_selected: true
+  - message_typed: true
+  - upload_completed: true
+  - message_visible_in_channel: true
+
+fail_criteria:
+  - slack_failed_to_launch: true
+  - channel_not_found: true
+  - file_picker_failed: true
+  - upload_failed: true
+  - message_not_sent: true
+  - unexpected_error: true
+
+# Cleanup actions after test
+cleanup:
+  - action: close_dialog
+    description: Close any open dialogs
+    optional: true
+  - action: close_app
+    target: slack
+    description: Close the Slack application
+    force: false
+
+# Result artifacts to collect
+artifacts:
+  - type: screenshots
+    description: Screenshots of each major step
+  - type: execution_log
+    description: Step-by-step execution log
+  - type: performance_metrics
+    description: Timing for file upload and message delivery
+
+# Known issues and workarounds
+known_issues:
+  - issue: Slack may prompt for updates on launch
+    workaround: Click "Skip" or "Later" if update dialog appears
+  - issue: File picker UI varies by platform
+    workaround: Use keyboard navigation if click targets fail
+  - issue: Large images may take longer to upload
+    workaround: Use small test image (<1MB) for consistent timing
+  - issue: Slack may require re-authentication
+    workaround: Ensure user is already signed in before test
+
+# Rollback on failure
+rollback:
+  - action: close_dialog
+    description: Close any open dialogs
+    ignore_errors: true
+  - action: close_app
+    target: slack
+    force: true

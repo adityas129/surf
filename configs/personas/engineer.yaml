@@ -1,0 +1,47 @@
+# Engineer Persona Configuration
+# Used for testing developer workflows: coding, CI/CD, source control
+
+id: engineer
+name: Software Engineer
+description: Developer persona with typical engineering tools and services
+
+# Applications to be available in the sandbox
+apps:
+  - vscode          # Primary code editor
+  - firefox         # Web browser for docs, PR reviews
+  - terminal        # Command line for git, builds, scripts
+  - slack           # Team communication
+
+# External services the persona needs access to
+services:
+  - github          # Source control, PR reviews, CI/CD
+  - jira            # Issue tracking, sprint management
+
+# Environment configuration
+environment:
+  shell: bash
+  home_dir: /home/engineer
+  workspace_dir: /home/engineer/projects
+
+# Default browser settings
+browser:
+  default: firefox
+  bookmarks:
+    - name: GitHub
+      url: https://github.com
+    - name: Jira
+      url: https://jira.atlassian.com
+    - name: Stack Overflow
+      url: https://stackoverflow.com
+
+# VSCode extensions to pre-install
+vscode_extensions:
+  - ms-python.python
+  - esbenp.prettier-vscode
+  - dbaeumer.vscode-eslint
+  - eamodio.gitlens
+
+# Git configuration
+git:
+  user_name: Test Engineer
+  user_email: engineer@test.local

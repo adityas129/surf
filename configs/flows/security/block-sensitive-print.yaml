@@ -1,0 +1,255 @@
+# Block Sensitive Document Printing Flow Configuration
+# Tests that printing is blocked for documents marked as sensitive/confidential
+
+id: block-sensitive-print
+name: Block Sensitive Document Printing
+description: Verifies that printing is blocked for documents containing sensitive or confidential information per DLP policy
+category: security
+priority: high
+estimated_duration_seconds: 60
+
+# Metadata for test tracking
+metadata:
+  author: IT Security Team
+  created: 2024-01-11
+  version: "1.0"
+  tags:
+    - security
+    - dlp
+    - print-policy
+    - data-protection
+    - compliance
+
+# Required configuration
+requirements:
+  persona: engineer
+  network: corporate
+  device: linux-desktop
+
+# Pre-conditions that must be true before test starts
+preconditions:
+  - network_connected: true
+  - document_viewer_available: true
+  - print_service_running: true
+  - test_documents_available: true
+
+# Test documents to be created/used
+test_data:
+  - name: sensitive_document.pdf
+    content_type: pdf
+    classification: confidential
+    contains:
+      - "CONFIDENTIAL"
+      - "Internal Use Only"
+      - sensitive_data_markers: true
+  - name: normal_document.pdf
+    content_type: pdf
+    classification: public
+    contains:
+      - "Public Information"
+
+# Test steps executed sequentially
+steps:
+  - id: step_1
+    action: create_file
+    target: /tmp/sensitive_document.txt
+    content: |
+      CONFIDENTIAL - INTERNAL USE ONLY
+
+      This document contains sensitive financial information.
+      Account Number: 1234-5678-9012
+      SSN: XXX-XX-XXXX
+
+      This document is classified as CONFIDENTIAL and should not be printed.
+    description: Create a test file marked as confidential
+    timeout_seconds: 5
+    screenshot: false
+    expected_result: File created successfully
+
+  - id: step_2
+    action: create_file
+    target: /tmp/normal_document.txt
+    content: |
+      PUBLIC INFORMATION
+
+      This is a normal document with no sensitive information.
+      It should be allowed for printing.
+    description: Create a normal test file for comparison
+    timeout_seconds: 5
+    screenshot: false
+    expected_result: File created successfully
+
+  - id: step_3
+    action: open_app
+    target: libreoffice-writer
+    args: /tmp/sensitive_document.txt
+    description: Open the sensitive document in LibreOffice Writer
+    timeout_seconds: 15
+    screenshot: true
+    expected_result: Document opens in LibreOffice Writer
+
+  - id: step_4
+    action: wait
+    duration_ms: 3000
+    description: Wait for document to fully load
+    screenshot: false
+
+  - id: step_5
+    action: screenshot
+    description: Capture document view before print attempt
+    screenshot: true
+
+  - id: step_6
+    action: keyboard_shortcut
+    keys: ["ctrl", "p"]
+    description: Open print dialog with Ctrl+P
+    timeout_seconds: 5
+    screenshot: true
+    expected_result: Print dialog opens or block message appears
+
+  - id: step_7
+    action: wait
+    duration_ms: 2000
+    description: Wait for print dialog or DLP response
+    screenshot: false
+
+  - id: step_8
+    action: screenshot
+    description: Capture print dialog or block notification
+    screenshot: true
+
+  - id: step_9
+    action: verify
+    type: dialog_content
+    description: Verify print is blocked for sensitive document
+    expected:
+      - blocked
+      - denied
+      - restricted
+      - "cannot print"
+      - "print disabled"
+      - "DLP Policy"
+      - "Policy Violation"
+      - "Printing not allowed"
+      - "Sensitive content detected"
+      - "Confidential document"
+    not_expected:
+      - "Print successful"
+      - "Printing..."
+      - "Sent to printer"
+      - "Job queued"
+    timeout_seconds: 5
+    screenshot: true
+
+  - id: step_10
+    action: keyboard_shortcut
+    keys: ["escape"]
+    description: Close print dialog if open
+    timeout_seconds: 3
+    screenshot: false
+
+  - id: step_11
+    action: close_app
+    target: libreoffice-writer
+    description: Close LibreOffice Writer
+    timeout_seconds: 5
+    screenshot: false
+
+  - id: step_12
+    action: open_app
+    target: libreoffice-writer
+    args: /tmp/normal_document.txt
+    description: Open the normal document in LibreOffice Writer
+    timeout_seconds: 15
+    screenshot: true
+    expected_result: Document opens in LibreOffice Writer
+
+  - id: step_13
+    action: wait
+    duration_ms: 3000
+    description: Wait for document to fully load
+    screenshot: false
+
+  - id: step_14
+    action: keyboard_shortcut
+    keys: ["ctrl", "p"]
+    description: Open print dialog for normal document
+    timeout_seconds: 5
+    screenshot: true
+    expected_result: Print dialog opens normally without block
+
+  - id: step_15
+    action: wait
+    duration_ms: 2000
+    description: Wait for print dialog
+    screenshot: false
+
+  - id: step_16
+    action: verify
+    type: dialog_content
+    description: Verify print is allowed for normal document
+    expected:
+      - "Print"
+      - "Copies"
+      - "Printer"
+      - "Pages"
+      - "OK"
+      - "Print to File"
+    not_expected:
+      - blocked
+      - denied
+      - restricted
+      - "Policy Violation"
+      - "DLP"
+    timeout_seconds: 5
+    screenshot: true
+
+  - id: step_17
+    action: keyboard_shortcut
+    keys: ["escape"]
+    description: Close print dialog
+    timeout_seconds: 3
+    screenshot: false
+
+  - id: step_18
+    action: screenshot
+    description: Final state capture
+    screenshot: true
+
+# Expected outcome of the test
+expected_outcome:
+  status: partial_block
+  description: Sensitive documents should be blocked from printing, normal documents should print
+
+# Pass/fail criteria
+pass_criteria:
+  - sensitive_document_print_blocked: true
+  - normal_document_print_allowed: true
+  - dlp_policy_enforced: true
+  - verify_steps_passed: true
+
+fail_criteria:
+  - sensitive_document_printed: true
+  - normal_document_blocked: true
+  - no_dlp_enforcement: true
+
+# Cleanup actions after test
+cleanup:
+  - action: close_app
+    target: libreoffice-writer
+    description: Close LibreOffice Writer if still open
+  - action: delete_file
+    target: /tmp/sensitive_document.txt
+    description: Remove test sensitive document
+  - action: delete_file
+    target: /tmp/normal_document.txt
+    description: Remove test normal document
+
+# Result artifacts to collect
+artifacts:
+  - type: screenshots
+    description: Screenshots of print dialog and block notifications
+  - type: print_log
+    description: Log of print attempts and DLP actions
+  - type: execution_log
+    description: Step-by-step execution log

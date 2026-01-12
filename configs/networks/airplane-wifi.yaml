@@ -1,0 +1,119 @@
+# Airplane WiFi Network Configuration
+# Simulates in-flight internet with typical constraints
+
+id: airplane-wifi
+name: Airplane WiFi
+description: High latency, bandwidth-limited in-flight WiFi with captive portal
+
+# Network latency configuration (satellite-based)
+latency_ms: 600
+latency_jitter_ms: 200
+packet_loss_percent: 2
+
+# Bandwidth limits (in Mbps) - very constrained
+bandwidth:
+  download: 5
+  upload: 1
+
+# DNS configuration
+dns:
+  servers:
+    - 8.8.8.8
+    - 8.8.4.4
+  search_domains: []
+
+# Content filtering - minimal blocking
+blocked_domains:
+  - "*.torrent.com"
+  - "*.bittorrent.com"
+
+# Categories blocked on airplane wifi
+blocked_categories:
+  - torrents
+  - streaming  # Often throttled/blocked to save bandwidth
+
+# Captive portal settings
+captive_portal:
+  enabled: true
+  portal_url: http://wifi.airline.local/login
+  redirect_url: http://wifi.airline.local/portal
+
+  # Portal flow configuration for testing
+  portal_config:
+    type: login_form
+    fields:
+      - name: email
+        type: email
+        required: true
+      - name: seat_number
+        type: text
+        required: true
+      - name: last_name
+        type: text
+        required: true
+    submit_url: http://wifi.airline.local/authenticate
+    success_redirect: http://www.google.com
+
+  # Test credentials
+  test_credentials:
+    email: testuser@example.com
+    seat_number: 12A
+    last_name: TestUser
+
+# Firewall rules
+firewall:
+  default_policy: allow
+
+  rules:
+    - action: block
+      protocol: tcp
+      ports: [6881, 6882, 6883, 6884, 6885, 6886, 6887, 6888, 6889]
+      direction: both
+      description: Block BitTorrent ports
+
+    - action: throttle
+      protocol: tcp
+      ports: [80, 443]
+      direction: both
+      bandwidth_kbps: 500
+      description: Throttle streaming traffic
+
+# Proxy configuration
+proxy:
+  enabled: false
+
+# SSL/TLS inspection
+ssl_inspection:
+  enabled: false
+
+# Network quality simulation
+quality_simulation:
+  enabled: true
+  # Simulate intermittent connectivity
+  connectivity_drops:
+    enabled: true
+    frequency_minutes: 15
+    duration_seconds: 30
+
+  # Simulate variable latency
+  latency_spikes:
+    enabled: true
+    spike_latency_ms: 2000
+    frequency_minutes: 5
+    duration_seconds: 10
+
+# Traffic shaping using tc (traffic control)
+traffic_control:
+  enabled: true
+  # Using netem for network emulation
+  netem_rules:
+    - delay: 600ms 200ms distribution normal
+    - loss: 2%
+    - rate: 5mbit
+
+# iptables rules to apply in sandbox
+iptables_rules:
+  # Block torrent traffic
+  - "-A OUTPUT -p tcp --dport 6881:6889 -j REJECT"
+  - "-A INPUT -p tcp --dport 6881:6889 -j REJECT"
+  # Rate limiting would be handled by tc, not iptables

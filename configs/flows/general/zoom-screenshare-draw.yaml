@@ -1,0 +1,399 @@
+# Zoom Screen Share and Draw Flow Configuration
+# Tests the ability to join a Zoom meeting, share screen, and use annotation tools
+
+id: zoom-screenshare-draw
+name: Zoom Screen Share with Drawing
+description: Verifies user can join a Zoom meeting, share their screen, and use annotation/drawing tools
+category: general
+priority: medium
+estimated_duration_seconds: 120
+
+# Metadata for test tracking
+metadata:
+  author: IT Operations Team
+  created: 2024-01-11
+  version: "1.0"
+  tags:
+    - collaboration
+    - video-conferencing
+    - screen-sharing
+    - productivity
+    - zoom
+
+# Required configuration
+requirements:
+  persona: engineer
+  network: corporate
+  device: linux-desktop
+
+# Pre-conditions that must be true before test starts
+preconditions:
+  - network_connected: true
+  - zoom_installed: true
+  - display_available: true
+  - audio_available: false  # Audio not required for this test
+
+# Environment variables needed
+environment:
+  ZOOM_TEST_MEETING_ID: "123-456-789"
+  ZOOM_TEST_PASSCODE: "testpass"
+
+# Test steps executed sequentially
+steps:
+  - id: step_1
+    action: open_app
+    target: zoom
+    description: Launch Zoom application
+    timeout_seconds: 15
+    screenshot: true
+    expected_result: Zoom application window opens successfully
+    retry:
+      count: 2
+      delay_ms: 3000
+
+  - id: step_2
+    action: wait
+    duration_ms: 3000
+    description: Wait for Zoom to fully initialize
+    screenshot: false
+
+  - id: step_3
+    action: screenshot
+    description: Capture Zoom home screen
+    screenshot: true
+
+  - id: step_4
+    action: click
+    target: "Join a Meeting"
+    description: Click on Join a Meeting button
+    timeout_seconds: 10
+    screenshot: true
+    expected_result: Join meeting dialog appears
+
+  - id: step_5
+    action: wait
+    duration_ms: 1000
+    description: Wait for join dialog to appear
+    screenshot: false
+
+  - id: step_6
+    action: type
+    target: meeting_id_input
+    text: "${ZOOM_TEST_MEETING_ID}"
+    description: Enter the test meeting ID
+    timeout_seconds: 5
+    screenshot: true
+    expected_result: Meeting ID is entered in the input field
+
+  - id: step_7
+    action: click
+    target: "Join"
+    description: Click Join button to enter meeting
+    timeout_seconds: 10
+    screenshot: true
+    expected_result: Zoom attempts to join the meeting
+
+  - id: step_8
+    action: wait
+    duration_ms: 5000
+    description: Wait for meeting connection
+    screenshot: false
+
+  - id: step_9
+    action: type
+    target: passcode_input
+    text: "${ZOOM_TEST_PASSCODE}"
+    description: Enter meeting passcode if prompted
+    timeout_seconds: 10
+    screenshot: true
+    optional: true
+    expected_result: Passcode entered successfully
+
+  - id: step_10
+    action: click
+    target: "Join Meeting"
+    description: Confirm joining the meeting
+    timeout_seconds: 5
+    screenshot: true
+    optional: true
+
+  - id: step_11
+    action: wait
+    duration_ms: 5000
+    description: Wait for meeting room to load
+    screenshot: false
+
+  - id: step_12
+    action: screenshot
+    description: Capture meeting room interface
+    screenshot: true
+
+  - id: step_13
+    action: verify
+    type: ui_element
+    description: Verify we are in a Zoom meeting
+    expected:
+      - "Participants"
+      - "Share Screen"
+      - "Chat"
+      - "Mute"
+      - "Stop Video"
+    timeout_seconds: 10
+    screenshot: true
+
+  - id: step_14
+    action: click
+    target: "Share Screen"
+    description: Click Share Screen button in meeting controls
+    timeout_seconds: 10
+    screenshot: true
+    expected_result: Screen share selection dialog appears
+
+  - id: step_15
+    action: wait
+    duration_ms: 2000
+    description: Wait for screen share dialog to open
+    screenshot: false
+
+  - id: step_16
+    action: screenshot
+    description: Capture screen share selection dialog
+    screenshot: true
+
+  - id: step_17
+    action: click
+    target: "Desktop"
+    description: Select entire desktop for sharing
+    timeout_seconds: 5
+    screenshot: true
+    expected_result: Desktop option is selected
+    fallback:
+      action: click
+      target: "Screen 1"
+
+  - id: step_18
+    action: click
+    target: "Share"
+    description: Click Share button to start screen sharing
+    timeout_seconds: 10
+    screenshot: true
+    expected_result: Screen sharing begins
+
+  - id: step_19
+    action: wait
+    duration_ms: 3000
+    description: Wait for screen share to activate
+    screenshot: false
+
+  - id: step_20
+    action: screenshot
+    description: Capture screen while sharing is active
+    screenshot: true
+
+  - id: step_21
+    action: verify
+    type: ui_element
+    description: Verify screen sharing is active
+    expected:
+      - "You are screen sharing"
+      - "Stop Share"
+      - "Annotate"
+    not_expected:
+      - "Share Screen"
+    timeout_seconds: 10
+    screenshot: true
+
+  - id: step_22
+    action: click
+    target: "Annotate"
+    description: Click Annotate button to enable drawing tools
+    timeout_seconds: 10
+    screenshot: true
+    expected_result: Annotation toolbar appears
+    fallback:
+      action: click
+      target: "More"
+      then:
+        action: click
+        target: "Annotate"
+
+  - id: step_23
+    action: wait
+    duration_ms: 2000
+    description: Wait for annotation toolbar to appear
+    screenshot: false
+
+  - id: step_24
+    action: screenshot
+    description: Capture annotation toolbar
+    screenshot: true
+
+  - id: step_25
+    action: verify
+    type: ui_element
+    description: Verify annotation tools are available
+    expected:
+      - "Draw"
+      - "Text"
+      - "Arrow"
+      - "Clear"
+    timeout_seconds: 5
+    screenshot: true
+
+  - id: step_26
+    action: click
+    target: "Draw"
+    description: Select the Draw tool
+    timeout_seconds: 5
+    screenshot: true
+    expected_result: Draw tool is selected
+
+  - id: step_27
+    action: draw
+    type: freehand
+    start_x: 200
+    start_y: 200
+    path:
+      - x: 250
+        y: 150
+      - x: 300
+        y: 200
+      - x: 250
+        y: 250
+      - x: 200
+        y: 200
+    description: Draw a simple shape on the screen
+    timeout_seconds: 10
+    screenshot: true
+    expected_result: Drawing appears on shared screen
+
+  - id: step_28
+    action: wait
+    duration_ms: 1000
+    description: Wait for drawing to render
+    screenshot: false
+
+  - id: step_29
+    action: screenshot
+    description: Capture screen with drawing visible
+    screenshot: true
+
+  - id: step_30
+    action: verify
+    type: visual
+    description: Verify drawing is visible on shared screen
+    visual_check: annotation_visible
+    timeout_seconds: 5
+    screenshot: true
+
+  - id: step_31
+    action: click
+    target: "Stop Share"
+    description: Stop screen sharing
+    timeout_seconds: 10
+    screenshot: true
+    expected_result: Screen sharing stops
+
+  - id: step_32
+    action: wait
+    duration_ms: 2000
+    description: Wait for screen share to stop
+    screenshot: false
+
+  - id: step_33
+    action: verify
+    type: ui_element
+    description: Verify screen sharing has stopped
+    expected:
+      - "Share Screen"
+    not_expected:
+      - "You are screen sharing"
+      - "Stop Share"
+    timeout_seconds: 5
+    screenshot: true
+
+  - id: step_34
+    action: click
+    target: "Leave"
+    description: Leave the Zoom meeting
+    timeout_seconds: 10
+    screenshot: true
+    expected_result: Leave meeting confirmation appears
+
+  - id: step_35
+    action: click
+    target: "Leave Meeting"
+    description: Confirm leaving the meeting
+    timeout_seconds: 5
+    screenshot: true
+    expected_result: User leaves the meeting
+
+  - id: step_36
+    action: wait
+    duration_ms: 2000
+    description: Wait for meeting to close
+    screenshot: false
+
+  - id: step_37
+    action: screenshot
+    description: Capture final state after leaving meeting
+    screenshot: true
+
+# Expected outcome of the test
+expected_outcome:
+  status: success
+  description: User successfully joined Zoom meeting, shared screen, used annotation tools to draw, and left the meeting
+
+# Pass/fail criteria
+pass_criteria:
+  - zoom_launched: true
+  - meeting_joined: true
+  - screen_sharing_activated: true
+  - annotation_tools_available: true
+  - drawing_created: true
+  - meeting_left_cleanly: true
+
+fail_criteria:
+  - zoom_failed_to_launch: true
+  - meeting_join_failed: true
+  - screen_share_unavailable: true
+  - annotation_tools_missing: true
+  - unexpected_error: true
+
+# Cleanup actions after test
+cleanup:
+  - action: close_app
+    target: zoom
+    description: Close the Zoom application
+    force: true
+  - action: kill_process
+    target: zoom
+    description: Ensure all Zoom processes are terminated
+    optional: true
+
+# Result artifacts to collect
+artifacts:
+  - type: screenshots
+    description: Screenshots of each major step
+  - type: execution_log
+    description: Step-by-step execution log
+  - type: performance_metrics
+    description: Timing for screen share initiation and annotation tools
+
+# Known issues and workarounds
+known_issues:
+  - issue: Zoom may prompt for updates on launch
+    workaround: Click "Skip" or "Later" if update dialog appears
+  - issue: Meeting may require waiting room approval
+    workaround: Use test meeting with waiting room disabled
+  - issue: Screen share may be blocked by system permissions
+    workaround: Ensure Zoom has screen recording permissions granted
+
+# Rollback on failure
+rollback:
+  - action: leave_meeting
+    description: Leave any active meeting
+    ignore_errors: true
+  - action: close_app
+    target: zoom
+    force: true

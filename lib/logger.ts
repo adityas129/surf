@@ -32,3 +32,10 @@ export const logWarning = (...args: Parameters<typeof console.warn>) => {
     ansis.yellowBright(args.map(stringifyArg).join(" "))
   );
 };
+
+export const logInfo = (...args: Parameters<typeof console.info>) => {
+  console.info(
+    ansis.bgCyanBright.white(" INFO "),
+    ansis.cyanBright(args.map(stringifyArg).join(" "))
+  );
+};

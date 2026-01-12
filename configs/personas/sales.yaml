@@ -1,0 +1,57 @@
+# Sales Persona Configuration
+# Used for testing sales workflows: CRM, email, presentations
+
+id: sales
+name: Sales Representative
+description: Sales persona with CRM and communication tools
+
+# Applications to be available in the sandbox
+apps:
+  - firefox         # Primary web browser for web apps
+  - libreoffice     # Document editing, presentations
+  - slack           # Team communication
+
+# External services the persona needs access to
+services:
+  - gmail           # Email communication
+  - salesforce      # CRM platform
+  - google_calendar # Meeting scheduling
+  - zoom            # Video conferencing
+
+# Environment configuration
+environment:
+  shell: bash
+  home_dir: /home/sales
+  downloads_dir: /home/sales/Downloads
+  documents_dir: /home/sales/Documents
+
+# Default browser settings
+browser:
+  default: firefox
+  homepage: https://mail.google.com
+  bookmarks:
+    - name: Gmail
+      url: https://mail.google.com
+    - name: Salesforce
+      url: https://login.salesforce.com
+    - name: Google Calendar
+      url: https://calendar.google.com
+    - name: LinkedIn
+      url: https://linkedin.com
+
+# Email configuration
+email:
+  provider: gmail
+  send_enabled: true
+  attachment_types:
+    - pdf
+    - docx
+    - xlsx
+
+# CRM configuration
+salesforce:
+  login_url: https://login.salesforce.com
+  dashboards:
+    - My Opportunities
+    - Pipeline Review
+    - Forecast

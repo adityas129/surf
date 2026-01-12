@@ -1,0 +1,587 @@
+# Airplane WiFi Gmail Flow Configuration
+# Tests the ability to connect via captive portal and send email in constrained network conditions
+
+id: airplane-wifi-gmail
+name: Airplane WiFi Captive Portal to Gmail Send
+description: Verifies user can accept captive portal terms on airplane WiFi, navigate to Gmail, compose and send an email in high-latency conditions
+category: sales
+priority: high
+estimated_duration_seconds: 180
+
+# Metadata for test tracking
+metadata:
+  author: IT Operations Team
+  created: 2024-01-11
+  version: "1.0"
+  tags:
+    - airplane-wifi
+    - captive-portal
+    - gmail
+    - email
+    - network-constraints
+    - high-latency
+    - sales
+    - travel
+
+# Required configuration
+requirements:
+  persona: sales
+  network: airplane-wifi
+  device: linux-desktop
+
+# Pre-conditions that must be true before test starts
+preconditions:
+  - network_connected: false
+  - browser_installed: true
+  - gmail_account_configured: true
+  - display_available: true
+  - captive_portal_required: true
+
+# Environment variables needed
+environment:
+  CAPTIVE_PORTAL_URL: "http://wifi.airline.com"
+  GMAIL_URL: "https://mail.google.com"
+  EMAIL_RECIPIENT: "test-recipient@company.com"
+  EMAIL_SUBJECT: "Sales Update - Flight WiFi Test"
+  EMAIL_BODY: "This is a test email sent from airplane WiFi to verify connectivity and email functionality. Sent via IT automation testing platform."
+  HIGH_LATENCY_MS: 800
+  PACKET_LOSS_PERCENT: 5
+
+# Network simulation settings specific to this flow
+network_simulation:
+  latency_ms: 800
+  jitter_ms: 200
+  packet_loss_percent: 5
+  bandwidth_limit_kbps: 512
+  captive_portal:
+    enabled: true
+    redirect_url: "http://wifi.airline.com/portal"
+    accept_terms_required: true
+    payment_required: false
+    session_duration_minutes: 60
+
+# Test steps executed sequentially
+steps:
+  - id: step_1
+    action: open_app
+    target: firefox
+    description: Launch Firefox browser
+    timeout_seconds: 30
+    screenshot: true
+    expected_result: Firefox browser opens successfully
+    retry:
+      count: 3
+      delay_ms: 5000
+
+  - id: step_2
+    action: wait
+    duration_ms: 5000
+    description: Wait for browser to fully initialize (allow extra time for high latency)
+    screenshot: false
+
+  - id: step_3
+    action: screenshot
+    description: Capture browser initial state
+    screenshot: true
+
+  - id: step_4
+    action: navigate
+    url: "http://example.com"
+    description: Navigate to any HTTP site to trigger captive portal redirect
+    timeout_seconds: 60
+    screenshot: true
+    expected_result: Captive portal intercepts and redirects
+
+  - id: step_5
+    action: wait
+    duration_ms: 8000
+    description: Wait for captive portal redirect (high latency)
+    screenshot: false
+
+  - id: step_6
+    action: screenshot
+    description: Capture captive portal page
+    screenshot: true
+
+  - id: step_7
+    action: verify
+    type: page_content
+    description: Verify captive portal page is displayed
+    expected:
+      - "WiFi"
+      - "Connect"
+      - "Terms"
+      - "Accept"
+      - "Internet"
+      - "Access"
+    timeout_seconds: 30
+    screenshot: true
+
+  - id: step_8
+    action: scroll
+    direction: down
+    amount: 300
+    description: Scroll down to see terms and accept button
+    timeout_seconds: 10
+    screenshot: true
+
+  - id: step_9
+    action: screenshot
+    description: Capture scrolled captive portal view
+    screenshot: true
+
+  - id: step_10
+    action: conditional
+    condition: element_present
+    selector: "input[type='checkbox'], #terms-checkbox, [data-testid='accept-terms']"
+    description: Check if terms checkbox exists
+    if_true:
+      - action: click
+        target: "input[type='checkbox'], #terms-checkbox, [data-testid='accept-terms']"
+        description: Check terms and conditions checkbox
+    screenshot: true
+
+  - id: step_11
+    action: wait
+    duration_ms: 2000
+    description: Wait for checkbox state to update
+    screenshot: false
+
+  - id: step_12
+    action: click
+    target: "Connect, Accept, Continue, Submit, Access Internet, Get Online, button[type='submit']"
+    description: Click connect/accept button to accept captive portal terms
+    timeout_seconds: 20
+    screenshot: true
+    fallback:
+      action: click
+      target: ".connect-btn, .accept-btn, #connect, #accept"
+
+  - id: step_13
+    action: wait
+    duration_ms: 10000
+    description: Wait for captive portal authentication and network connection (high latency)
+    screenshot: false
+
+  - id: step_14
+    action: screenshot
+    description: Capture post-authentication state
+    screenshot: true
+
+  - id: step_15
+    action: verify
+    type: page_content
+    description: Verify connected to internet successfully
+    expected:
+      - "Connected"
+      - "Success"
+      - "Online"
+      - "Welcome"
+    not_expected:
+      - "Failed"
+      - "Error"
+      - "Denied"
+      - "Payment Required"
+    timeout_seconds: 30
+    screenshot: true
+    fallback:
+      action: navigate
+      url: "${GMAIL_URL}"
+
+  - id: step_16
+    action: navigate
+    url: "${GMAIL_URL}"
+    description: Navigate to Gmail
+    timeout_seconds: 90
+    screenshot: true
+    expected_result: Gmail page loads
+
+  - id: step_17
+    action: wait
+    duration_ms: 15000
+    description: Wait for Gmail to load (allow extra time for high latency and slow connection)
+    screenshot: false
+
+  - id: step_18
+    action: screenshot
+    description: Capture Gmail page state
+    screenshot: true
+
+  - id: step_19
+    action: verify
+    type: page_content
+    description: Check if already logged in or need to sign in
+    expected:
+      - "Gmail"
+      - "Google"
+    timeout_seconds: 30
+    screenshot: true
+
+  - id: step_20
+    action: conditional
+    condition: element_present
+    selector: "input[type='email'], #identifierId, [data-testid='email-input']"
+    description: Check if Google login form is present
+    if_true:
+      - action: type
+        target: "input[type='email'], #identifierId"
+        text: "${GMAIL_USERNAME}"
+        description: Enter Google email address
+    if_false:
+      - action: skip
+        description: Already logged in, skip to compose
+    screenshot: true
+
+  - id: step_21
+    action: conditional
+    condition: element_present
+    selector: "#identifierNext, button:contains('Next')"
+    description: Click Next button if on email entry page
+    if_true:
+      - action: click
+        target: "#identifierNext, button[type='submit']"
+        description: Click Next button
+    screenshot: true
+
+  - id: step_22
+    action: wait
+    duration_ms: 8000
+    description: Wait for password field to load (high latency)
+    screenshot: false
+
+  - id: step_23
+    action: conditional
+    condition: element_present
+    selector: "input[type='password'], #password, [name='password']"
+    description: Enter password if login form is present
+    if_true:
+      - action: type
+        target: "input[type='password'], #password"
+        text: "${GMAIL_PASSWORD}"
+        description: Enter Gmail password
+    screenshot: true
+
+  - id: step_24
+    action: conditional
+    condition: element_present
+    selector: "#passwordNext, button[type='submit']"
+    description: Submit password
+    if_true:
+      - action: click
+        target: "#passwordNext, button[type='submit']"
+        description: Click Next/Login button
+    screenshot: true
+
+  - id: step_25
+    action: wait
+    duration_ms: 15000
+    description: Wait for authentication to complete (high latency)
+    screenshot: false
+
+  - id: step_26
+    action: screenshot
+    description: Capture post-login state
+    screenshot: true
+
+  - id: step_27
+    action: verify
+    type: page_content
+    description: Verify successfully logged into Gmail
+    expected:
+      - "Inbox"
+      - "Compose"
+      - "Sent"
+      - "Primary"
+    not_expected:
+      - "Sign in"
+      - "Couldn't sign you in"
+      - "Wrong password"
+      - "This account doesn't exist"
+    timeout_seconds: 45
+    screenshot: true
+
+  - id: step_28
+    action: screenshot
+    description: Capture Gmail inbox
+    screenshot: true
+
+  - id: step_29
+    action: click
+    target: "Compose, .T-I-KE, [data-tooltip='Compose'], [aria-label='Compose']"
+    description: Click Compose button to create new email
+    timeout_seconds: 30
+    screenshot: true
+    fallback:
+      action: keyboard_shortcut
+      keys: ["c"]
+
+  - id: step_30
+    action: wait
+    duration_ms: 5000
+    description: Wait for compose window to open
+    screenshot: false
+
+  - id: step_31
+    action: screenshot
+    description: Capture compose window
+    screenshot: true
+
+  - id: step_32
+    action: verify
+    type: ui_element
+    description: Verify compose window is open
+    expected:
+      - "New Message"
+      - "To"
+      - "Subject"
+      - "Recipients"
+    timeout_seconds: 20
+    screenshot: true
+
+  - id: step_33
+    action: type
+    target: "input[name='to'], [aria-label='To recipients'], .vO, [data-hovercard-id]"
+    text: "${EMAIL_RECIPIENT}"
+    description: Enter email recipient
+    timeout_seconds: 20
+    screenshot: true
+
+  - id: step_34
+    action: wait
+    duration_ms: 3000
+    description: Wait for recipient field to process
+    screenshot: false
+
+  - id: step_35
+    action: screenshot
+    description: Capture recipient entered
+    screenshot: true
+
+  - id: step_36
+    action: click
+    target: "input[name='subjectbox'], [aria-label='Subject'], .aoD"
+    description: Click on subject field
+    timeout_seconds: 15
+    screenshot: true
+
+  - id: step_37
+    action: type
+    target: "input[name='subjectbox'], [aria-label='Subject'], .aoD"
+    text: "${EMAIL_SUBJECT}"
+    description: Enter email subject
+    timeout_seconds: 15
+    screenshot: true
+
+  - id: step_38
+    action: wait
+    duration_ms: 2000
+    description: Wait for subject to be entered
+    screenshot: false
+
+  - id: step_39
+    action: screenshot
+    description: Capture subject entered
+    screenshot: true
+
+  - id: step_40
+    action: click
+    target: "[aria-label='Message Body'], .Am, div[contenteditable='true']"
+    description: Click on email body area
+    timeout_seconds: 15
+    screenshot: true
+
+  - id: step_41
+    action: type
+    target: "[aria-label='Message Body'], .Am, div[contenteditable='true']"
+    text: "${EMAIL_BODY}"
+    description: Type email body content
+    timeout_seconds: 30
+    screenshot: true
+
+  - id: step_42
+    action: wait
+    duration_ms: 3000
+    description: Wait for email body to be entered
+    screenshot: false
+
+  - id: step_43
+    action: screenshot
+    description: Capture completed email draft
+    screenshot: true
+
+  - id: step_44
+    action: verify
+    type: ui_element
+    description: Verify email content is filled in
+    expected:
+      - "${EMAIL_RECIPIENT}"
+      - "${EMAIL_SUBJECT}"
+    timeout_seconds: 15
+    screenshot: true
+
+  - id: step_45
+    action: click
+    target: "Send, [aria-label='Send'], .T-I-atl, [data-tooltip='Send']"
+    description: Click Send button
+    timeout_seconds: 30
+    screenshot: true
+    fallback:
+      action: keyboard_shortcut
+      keys: ["ctrl", "Enter"]
+
+  - id: step_46
+    action: wait
+    duration_ms: 15000
+    description: Wait for email to be sent (allow extra time for high latency and slow upload)
+    screenshot: false
+
+  - id: step_47
+    action: screenshot
+    description: Capture post-send state
+    screenshot: true
+
+  - id: step_48
+    action: verify
+    type: page_content
+    description: Verify email was sent successfully
+    expected:
+      - "Message sent"
+      - "Sent"
+      - "Undo"
+    not_expected:
+      - "Failed to send"
+      - "Error"
+      - "Unable to send"
+      - "Network error"
+    timeout_seconds: 45
+    screenshot: true
+
+  - id: step_49
+    action: conditional
+    condition: element_present
+    selector: "[aria-label='Sent'], .aim:contains('Sent')"
+    description: Navigate to Sent folder to verify
+    if_true:
+      - action: click
+        target: "Sent, [aria-label='Sent']"
+        description: Click Sent folder
+    screenshot: true
+
+  - id: step_50
+    action: wait
+    duration_ms: 8000
+    description: Wait for Sent folder to load
+    screenshot: false
+
+  - id: step_51
+    action: screenshot
+    description: Capture Sent folder
+    screenshot: true
+
+  - id: step_52
+    action: verify
+    type: page_content
+    description: Verify email appears in Sent folder
+    expected:
+      - "${EMAIL_RECIPIENT}"
+      - "${EMAIL_SUBJECT}"
+    timeout_seconds: 30
+    screenshot: true
+
+  - id: step_53
+    action: screenshot
+    description: Final verification screenshot of sent email
+    screenshot: true
+
+# Expected outcome of the test
+expected_outcome:
+  status: success
+  description: User successfully connected via captive portal on airplane WiFi, logged into Gmail, composed and sent an email despite high-latency network conditions
+
+# Pass/fail criteria
+pass_criteria:
+  - browser_launched: true
+  - captive_portal_loaded: true
+  - captive_portal_accepted: true
+  - network_connected: true
+  - gmail_loaded: true
+  - login_successful: true
+  - compose_window_opened: true
+  - email_composed: true
+  - email_sent: true
+  - email_in_sent_folder: true
+
+fail_criteria:
+  - browser_failed_to_launch: true
+  - captive_portal_timeout: true
+  - captive_portal_rejected: true
+  - network_connection_failed: true
+  - gmail_failed_to_load: true
+  - login_failed: true
+  - compose_failed: true
+  - send_failed: true
+  - network_error: true
+  - timeout_exceeded: true
+
+# Cleanup actions after test
+cleanup:
+  - action: close_app
+    target: firefox
+    description: Close the browser
+    force: false
+
+# Result artifacts to collect
+artifacts:
+  - type: screenshots
+    description: Screenshots of each major step
+  - type: execution_log
+    description: Step-by-step execution log
+  - type: network_metrics
+    description: Network latency and packet loss measurements during test
+  - type: email_confirmation
+    description: Confirmation that email was sent
+  - type: captive_portal_log
+    description: Captive portal authentication log
+
+# Known issues and workarounds
+known_issues:
+  - issue: High latency may cause page load timeouts
+    workaround: Extended timeouts configured throughout the flow
+  - issue: Captive portal may require payment
+    workaround: Test assumes free WiFi tier with terms acceptance only
+  - issue: Gmail may flag login from new location
+    workaround: Use test account with 2FA disabled and trusted locations configured
+  - issue: Packet loss may cause email send to fail
+    workaround: Retry mechanism built into send step
+  - issue: Captive portal session may expire during test
+    workaround: Re-authenticate if session expires
+  - issue: Google may require CAPTCHA verification
+    workaround: Use account with CAPTCHA bypass or handle interactively
+  - issue: Email may land in recipient's spam
+    workaround: Verify in Sent folder only, recipient delivery is external
+
+# Rollback on failure
+rollback:
+  - action: close_app
+    target: firefox
+    force: true
+  - action: log
+    message: "Airplane WiFi Gmail test failed - check network conditions and retry"
+  - action: save_draft
+    description: If email was composed but not sent, save as draft
+
+# Network test assertions
+network_assertions:
+  - type: latency
+    expected_min_ms: 500
+    expected_max_ms: 1200
+    description: Verify high latency is being simulated
+  - type: connectivity
+    expected: true
+    after_step: step_15
+    description: Verify network is connected after captive portal
+  - type: dns_resolution
+    expected: true
+    domains:
+      - mail.google.com
+    description: Verify DNS works after captive portal authentication

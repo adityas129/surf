@@ -1,0 +1,141 @@
+# Linux Desktop Device Configuration
+# E2B Linux sandbox settings for IT automation testing
+
+id: linux-desktop
+name: Linux Desktop Workstation
+description: Standard Linux desktop environment running in E2B sandbox for testing user workflows
+
+# E2B Sandbox Configuration
+sandbox:
+  # E2B template to use (desktop sandbox with GUI)
+  template: desktop
+
+  # Sandbox timeout in milliseconds (5 minutes)
+  timeout_ms: 300000
+
+  # Whether to keep sandbox alive after test completion for debugging
+  keep_alive: false
+
+# Display configuration
+display:
+  # Screen resolution
+  resolution:
+    width: 1024
+    height: 768
+
+  # Screenshot settings for AI analysis
+  screenshot:
+    # Scale down screenshots sent to LLM to reduce tokens
+    max_width: 1024
+    max_height: 768
+    format: png
+    quality: 85
+
+# Operating system details
+os:
+  type: linux
+  distribution: debian
+  version: bookworm
+  desktop_environment: xfce
+
+# Hardware emulation settings
+hardware:
+  # CPU cores allocated
+  cpu_cores: 2
+
+  # RAM in MB
+  memory_mb: 4096
+
+  # Disk space in GB
+  disk_gb: 20
+
+# Pre-installed base applications
+base_apps:
+  - firefox           # Web browser
+  - xfce4-terminal    # Terminal emulator
+  - nautilus          # File manager
+  - gedit             # Text editor
+
+# Optional applications (installed based on persona)
+optional_apps:
+  vscode:
+    package: code
+    install_cmd: |
+      wget -qO- https://packages.microsoft.com/keys/microsoft.asc | gpg --dearmor > packages.microsoft.gpg
+      sudo install -D -o root -g root -m 644 packages.microsoft.gpg /etc/apt/keyrings/packages.microsoft.gpg
+      echo "deb [arch=amd64,arm64,armhf signed-by=/etc/apt/keyrings/packages.microsoft.gpg] https://packages.microsoft.com/repos/code stable main" | sudo tee /etc/apt/sources.list.d/vscode.list
+      sudo apt update && sudo apt install -y code
+
+  slack:
+    package: slack-desktop
+    install_cmd: |
+      wget https://downloads.slack-edge.com/releases/linux/4.35.126/prod/x64/slack-desktop-4.35.126-amd64.deb
+      sudo dpkg -i slack-desktop-4.35.126-amd64.deb || sudo apt-get install -f -y
+
+  zoom:
+    package: zoom
+    install_cmd: |
+      wget https://zoom.us/client/latest/zoom_amd64.deb
+      sudo dpkg -i zoom_amd64.deb || sudo apt-get install -f -y
+
+  chrome:
+    package: google-chrome-stable
+    install_cmd: |
+      wget https://dl.google.com/linux/direct/google-chrome-stable_current_amd64.deb
+      sudo dpkg -i google-chrome-stable_current_amd64.deb || sudo apt-get install -f -y
+
+# Network tools for testing
+network_tools:
+  - curl
+  - wget
+  - iptables
+  - iproute2
+  - dnsutils
+  - netcat-openbsd
+  - tcpdump
+
+# Automation support
+automation:
+  # X11 display for GUI automation
+  display_server: x11
+  display_number: ":0"
+
+  # Tools for UI automation
+  tools:
+    - xdotool         # Mouse/keyboard simulation
+    - xclip           # Clipboard management
+    - scrot           # Screenshot capture
+    - wmctrl          # Window management
+
+# Startup configuration
+startup:
+  # Commands to run when sandbox starts
+  init_commands:
+    - "export DISPLAY=:0"
+    - "dbus-launch --exit-with-session"
+
+  # Wait for desktop to be ready before starting tests
+  wait_for_desktop: true
+  desktop_ready_timeout_ms: 30000
+
+# Logging configuration
+logging:
+  # Directory for test logs in sandbox
+  log_dir: /tmp/test-logs
+
+  # What to capture
+  capture:
+    - screenshots
+    - console_output
+    - network_traffic
+    - system_logs
+
+# Cleanup settings
+cleanup:
+  # Remove temporary files after test
+  remove_temp_files: true
+
+  # Directories to clean
+  temp_dirs:
+    - /tmp
+    - /var/tmp
