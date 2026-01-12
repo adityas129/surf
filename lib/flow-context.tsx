@@ -1,369 +1,492 @@
 "use client";
 
 import * as React from "react";
-import {
-  FlowDefinition,
-  FlowExecutionResult,
-  FlowSSEEvent,
-  FlowSSEEventType,
-  PermutationResult,
-  FlowRecording,
-} from "@/types/flow";
+import { TestSSEEventType } from "@/types/test";
+
+// ============================================================================
+// Types for Test API Integration
+// ============================================================================
+
+export interface FlowInfo {
+  id: string; // e.g., "security/block-gambling"
+  name: string;
+  category: string;
+}
+
+export interface TestConfigs {
+  flows: string[];
+  personas: string[];
+  networks: string[];
+  devices: string[];
+}
+
+export interface StepResult {
+  stepId: string;
+  action: string;
+  status: "pending" | "running" | "passed" | "failed" | "error" | "skipped";
+  description: string;
+  screenshot?: string;
+  duration_ms: number;
+  error?: string;
+  verificationResult?: {
+    passed: boolean;
+    expected?: string[];
+    not_expected?: string[];
+    found?: string[];
+    confidence?: number;
+  };
+}
+
+export interface TestExecution {
+  runId: string;
+  testId: string;
+  flow: string;
+  flowName: string;
+  persona: string;
+  network: string;
+  device: string;
+  status: "pending" | "running" | "passed" | "failed" | "error";
+  sandboxId?: string;
+  vncUrl?: string;
+  steps: StepResult[];
+  screenshots: Array<{
+    stepId: string;
+    timestamp: Date;
+    data: string;
+  }>;
+  logs: Array<{
+    timestamp: Date;
+    level: "info" | "warn" | "error" | "debug";
+    message: string;
+  }>;
+  startedAt?: Date;
+  completedAt?: Date;
+  duration_ms: number;
+  error?: string;
+  /** Whether recording is available for playback */
+  hasRecording?: boolean;
+  /** Recording ID for playback API */
+  recordingId?: string;
+  /** Playback URL for the recording */
+  playbackUrl?: string;
+}
+
+// ============================================================================
+// Context State
+// ============================================================================
 
 interface FlowContextState {
-  // Flow data
-  flows: FlowDefinition[];
-  selectedFlow: FlowDefinition | null;
+  // Available configs
+  configs: TestConfigs;
+  isLoadingConfigs: boolean;
+
+  // Selected options
+  selectedFlow: string | null;
+  selectedPersona: string | null;
+  selectedNetwork: string | null;
+  selectedDevice: string | null;
 
   // Execution state
   isExecuting: boolean;
-  currentExecution: FlowExecutionResult | null;
+  currentExecution: TestExecution | null;
   executionError: string | null;
 
-  // Playback state
-  selectedPermutationId: string | null;
-  selectedRecording: FlowRecording | null;
-
   // Actions
-  loadFlows: () => Promise<void>;
+  loadConfigs: () => Promise<void>;
   selectFlow: (flowId: string) => void;
-  executeFlow: (options?: {
-    permutations?: "all" | string[];
-    maxParallel?: number;
-  }) => Promise<void>;
+  selectPersona: (personaId: string | null) => void;
+  selectNetwork: (networkId: string | null) => void;
+  selectDevice: (deviceId: string | null) => void;
+  executeTest: () => Promise<void>;
   cancelExecution: () => void;
-  selectPermutation: (permutationId: string) => void;
-  loadRecording: (executionId: string, permutationId: string) => Promise<void>;
 }
 
 const FlowContext = React.createContext<FlowContextState | null>(null);
 
+// ============================================================================
+// Provider
+// ============================================================================
+
 export function FlowProvider({ children }: { children: React.ReactNode }) {
-  const [flows, setFlows] = React.useState<FlowDefinition[]>([]);
-  const [selectedFlow, setSelectedFlow] = React.useState<FlowDefinition | null>(
-    null
-  );
+  // Config state
+  const [configs, setConfigs] = React.useState<TestConfigs>({
+    flows: [],
+    personas: [],
+    networks: [],
+    devices: [],
+  });
+  const [isLoadingConfigs, setIsLoadingConfigs] = React.useState(false);
+
+  // Selection state
+  const [selectedFlow, setSelectedFlow] = React.useState<string | null>(null);
+  const [selectedPersona, setSelectedPersona] = React.useState<string | null>(null);
+  const [selectedNetwork, setSelectedNetwork] = React.useState<string | null>(null);
+  const [selectedDevice, setSelectedDevice] = React.useState<string | null>(null);
+
+  // Execution state
   const [isExecuting, setIsExecuting] = React.useState(false);
-  const [currentExecution, setCurrentExecution] =
-    React.useState<FlowExecutionResult | null>(null);
-  const [executionError, setExecutionError] = React.useState<string | null>(
-    null
-  );
-  const [selectedPermutationId, setSelectedPermutationId] = React.useState<
-    string | null
-  >(null);
-  const [selectedRecording, setSelectedRecording] =
-    React.useState<FlowRecording | null>(null);
+  const [currentExecution, setCurrentExecution] = React.useState<TestExecution | null>(null);
+  const [executionError, setExecutionError] = React.useState<string | null>(null);
 
   const abortControllerRef = React.useRef<AbortController | null>(null);
 
-  // Load flows from API
-  const loadFlows = React.useCallback(async () => {
+  // Load configs from /api/test
+  const loadConfigs = React.useCallback(async () => {
+    setIsLoadingConfigs(true);
     try {
-      const response = await fetch("/api/flow");
+      const response = await fetch("/api/test");
       const data = await response.json();
-      setFlows(data.flows || []);
 
-      // Select first flow by default
-      if (data.flows?.length > 0 && !selectedFlow) {
-        setSelectedFlow(data.flows[0]);
+      const newConfigs: TestConfigs = {
+        flows: data.flows || [],
+        personas: data.personas || [],
+        networks: data.networks || [],
+        devices: data.devices || [],
+      };
+      setConfigs(newConfigs);
+
+      // Auto-select first flow if not already selected
+      // Persona, network, and device default to null (meaning "all")
+      if (newConfigs.flows.length > 0 && !selectedFlow) {
+        setSelectedFlow(newConfigs.flows[0]);
       }
+      // Note: persona, network, device are intentionally left as null
+      // to default to "All" option which runs all permutations
     } catch (error) {
-      console.error("Failed to load flows:", error);
+      console.error("Failed to load configs:", error);
+    } finally {
+      setIsLoadingConfigs(false);
     }
   }, [selectedFlow]);
 
-  // Select a flow
-  const selectFlow = React.useCallback(
-    (flowId: string) => {
-      const flow = flows.find((f) => f.id === flowId);
-      if (flow) {
-        setSelectedFlow(flow);
+  // Selection actions
+  const selectFlow = React.useCallback((flowId: string) => {
+    setSelectedFlow(flowId);
+  }, []);
+
+  const selectPersona = React.useCallback((personaId: string | null) => {
+    setSelectedPersona(personaId);
+  }, []);
+
+  const selectNetwork = React.useCallback((networkId: string | null) => {
+    setSelectedNetwork(networkId);
+  }, []);
+
+  const selectDevice = React.useCallback((deviceId: string | null) => {
+    setSelectedDevice(deviceId);
+  }, []);
+
+  // Execute test via /api/test POST
+  const executeTest = React.useCallback(async () => {
+    if (!selectedFlow) {
+      setExecutionError("No flow selected");
+      return;
+    }
+
+    setIsExecuting(true);
+    setExecutionError(null);
+    setCurrentExecution(null);
+
+    abortControllerRef.current = new AbortController();
+
+    try {
+      const response = await fetch("/api/test", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          flow: selectedFlow,
+          persona: selectedPersona,
+          network: selectedNetwork,
+          device: selectedDevice,
+          resolution: [1024, 768],
+        }),
+        signal: abortControllerRef.current.signal,
+      });
+
+      if (!response.ok) {
+        const errorData = await response.json();
+        throw new Error(errorData.error || "Failed to start test");
       }
-    },
-    [flows]
-  );
 
-  // Execute flow
-  const executeFlow = React.useCallback(
-    async (options?: { permutations?: "all" | string[]; maxParallel?: number }) => {
-      if (!selectedFlow) {
-        setExecutionError("No flow selected");
-        return;
+      const reader = response.body?.getReader();
+      if (!reader) {
+        throw new Error("No response body");
       }
 
-      setIsExecuting(true);
-      setExecutionError(null);
-      setCurrentExecution(null);
-      setSelectedPermutationId(null);
-      setSelectedRecording(null);
+      const decoder = new TextDecoder();
+      let buffer = "";
 
-      abortControllerRef.current = new AbortController();
+      while (true) {
+        const { done, value } = await reader.read();
+        if (done) break;
 
-      try {
-        const response = await fetch("/api/flow/execute", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            flowId: selectedFlow.id,
-            permutations: options?.permutations || "all",
-            maxParallel: options?.maxParallel || 6,
-            resolution: [1024, 720],
-          }),
-          signal: abortControllerRef.current.signal,
-        });
+        buffer += decoder.decode(value, { stream: true });
+        const lines = buffer.split("\n");
+        buffer = lines.pop() || "";
 
-        if (!response.ok) {
-          throw new Error("Failed to start execution");
-        }
-
-        const reader = response.body?.getReader();
-        if (!reader) {
-          throw new Error("No response body");
-        }
-
-        const decoder = new TextDecoder();
-        let buffer = "";
-
-        while (true) {
-          const { done, value } = await reader.read();
-          if (done) break;
-
-          buffer += decoder.decode(value, { stream: true });
-          const lines = buffer.split("\n");
-          buffer = lines.pop() || "";
-
-          for (const line of lines) {
-            if (line.startsWith("data: ")) {
-              try {
-                const event: FlowSSEEvent = JSON.parse(line.slice(6));
-                handleFlowEvent(event);
-              } catch (e) {
-                console.error("Failed to parse event:", e);
-              }
+        for (const line of lines) {
+          if (line.startsWith("data: ")) {
+            try {
+              const event = JSON.parse(line.slice(6));
+              handleTestEvent(event);
+            } catch (e) {
+              console.error("Failed to parse event:", e);
             }
           }
         }
-      } catch (error) {
-        if (error instanceof Error && error.name !== "AbortError") {
-          setExecutionError(error.message);
-        }
-      } finally {
-        setIsExecuting(false);
-        abortControllerRef.current = null;
       }
-    },
-    [selectedFlow]
-  );
+    } catch (error) {
+      if (error instanceof Error && error.name !== "AbortError") {
+        setExecutionError(error.message);
+      }
+    } finally {
+      setIsExecuting(false);
+      abortControllerRef.current = null;
+    }
+  }, [selectedFlow, selectedPersona, selectedNetwork, selectedDevice]);
 
-  // Handle SSE events
-  const handleFlowEvent = React.useCallback((event: FlowSSEEvent) => {
-    switch (event.type) {
-      case FlowSSEEventType.FLOW_STARTED:
-        setCurrentExecution({
-          executionId: event.executionId,
-          flowId: event.flowId,
-          flowName: selectedFlow?.name || "",
-          status: "running",
-          permutations: [],
-          summary: {
-            total: event.totalPermutations,
-            passed: 0,
-            failed: 0,
-            running: 0,
-            pending: event.totalPermutations,
-          },
-          startedAt: new Date(),
-        });
-        break;
-
-      case FlowSSEEventType.PERMUTATION_STARTED:
-        setCurrentExecution((prev) => {
-          if (!prev) return prev;
-          const newPerm: PermutationResult = {
-            permutationId: event.permutationId,
-            order: event.order,
-            label: event.label,
+  // Handle SSE events from /api/test
+  const handleTestEvent = React.useCallback(
+    (event: { type: TestSSEEventType; runId?: string; testId?: string; stepId?: string; data?: unknown; timestamp: Date }) => {
+      switch (event.type) {
+        case TestSSEEventType.RUN_STARTED:
+          setCurrentExecution({
+            runId: event.runId || "",
+            testId: "",
+            flow: selectedFlow || "",
+            flowName: selectedFlow?.split("/").pop() || "",
+            persona: selectedPersona || "",
+            network: selectedNetwork || "",
+            device: selectedDevice || "",
             status: "running",
-            passed: false,
-            recording: {
-              permutationId: event.permutationId,
-              frames: [],
-              totalDuration: 0,
-              stepBoundaries: [],
-            },
-            verificationResults: [],
-            vncUrl: event.vncUrl,
-            sandboxId: event.sandboxId,
+            steps: [],
+            screenshots: [],
+            logs: [],
+            duration_ms: 0,
             startedAt: new Date(),
+          });
+          break;
+
+        case TestSSEEventType.TEST_STARTED: {
+          const testData = event.data as {
+            flowId: string;
+            flowName: string;
+            persona: string;
+            network: string;
+            device: string;
+            sandboxId?: string;
+            vncUrl?: string;
           };
-          return {
-            ...prev,
-            permutations: [...prev.permutations, newPerm],
-            summary: {
-              ...prev.summary,
-              running: prev.summary.running + 1,
-              pending: prev.summary.pending - 1,
-            },
-          };
-        });
-        break;
-
-      case FlowSSEEventType.STEP_STARTED:
-        // Update permutation status
-        setCurrentExecution((prev) => {
-          if (!prev) return prev;
-          return {
-            ...prev,
-            permutations: prev.permutations.map((p) =>
-              p.permutationId === event.permutationId
-                ? { ...p, status: "running" }
-                : p
-            ),
-          };
-        });
-        break;
-
-      case FlowSSEEventType.STEP_COMPLETED:
-        // Add verification result
-        setCurrentExecution((prev) => {
-          if (!prev) return prev;
-          return {
-            ...prev,
-            permutations: prev.permutations.map((p) =>
-              p.permutationId === event.permutationId
-                ? {
-                    ...p,
-                    verificationResults: [
-                      ...p.verificationResults,
-                      event.verification,
-                    ],
-                  }
-                : p
-            ),
-          };
-        });
-        break;
-
-      case FlowSSEEventType.PERMUTATION_COMPLETED:
-        setCurrentExecution((prev) => {
-          if (!prev) return prev;
-          const newPermutations = prev.permutations.map((p) =>
-            p.permutationId === event.permutationId
-              ? {
-                  ...p,
-                  status: "completed" as const,
-                  passed: event.passed,
-                  verificationResults: event.verificationResults,
-                  completedAt: new Date(),
-                }
-              : p
-          );
-
-          const passed = newPermutations.filter(
-            (p) => p.status === "completed" && p.passed
-          ).length;
-          const failed = newPermutations.filter(
-            (p) =>
-              p.status === "failed" ||
-              (p.status === "completed" && !p.passed)
-          ).length;
-          const running = newPermutations.filter(
-            (p) => p.status === "running"
-          ).length;
-
-          return {
-            ...prev,
-            permutations: newPermutations,
-            summary: {
-              ...prev.summary,
-              passed,
-              failed,
-              running,
-            },
-          };
-        });
-        break;
-
-      case FlowSSEEventType.FLOW_COMPLETED:
-        setCurrentExecution((prev) => {
-          if (!prev) return prev;
-          return {
-            ...prev,
-            status: "completed",
-            summary: event.summary,
-            completedAt: new Date(),
-          };
-        });
-        break;
-
-      case FlowSSEEventType.ERROR:
-        if (event.permutationId) {
           setCurrentExecution((prev) => {
             if (!prev) return prev;
             return {
               ...prev,
-              permutations: prev.permutations.map((p) =>
-                p.permutationId === event.permutationId
-                  ? { ...p, status: "failed" as const, error: event.error }
-                  : p
+              testId: event.testId || "",
+              flowName: testData?.flowName || prev.flowName,
+              sandboxId: testData?.sandboxId,
+              vncUrl: testData?.vncUrl,
+            };
+          });
+          break;
+        }
+
+        case TestSSEEventType.STEP_STARTED: {
+          const stepData = event.data as {
+            stepId: string;
+            action: string;
+            description: string;
+          };
+          setCurrentExecution((prev) => {
+            if (!prev) return prev;
+            const newStep: StepResult = {
+              stepId: stepData?.stepId || event.stepId || "",
+              action: stepData?.action || "",
+              status: "running",
+              description: stepData?.description || "",
+              duration_ms: 0,
+            };
+            return {
+              ...prev,
+              steps: [...prev.steps, newStep],
+            };
+          });
+          break;
+        }
+
+        case TestSSEEventType.STEP_COMPLETED: {
+          const stepResult = event.data as StepResult;
+          setCurrentExecution((prev) => {
+            if (!prev) return prev;
+            return {
+              ...prev,
+              steps: prev.steps.map((s) =>
+                s.stepId === (stepResult?.stepId || event.stepId)
+                  ? { ...s, ...stepResult, status: stepResult?.status || "passed" }
+                  : s
               ),
             };
           });
-        } else {
-          setExecutionError(event.error);
+          break;
         }
-        break;
-    }
-  }, [selectedFlow]);
+
+        case TestSSEEventType.SCREENSHOT: {
+          const screenshotData = event.data as {
+            stepId: string;
+            data: string;
+          };
+          setCurrentExecution((prev) => {
+            if (!prev) return prev;
+            return {
+              ...prev,
+              screenshots: [
+                ...prev.screenshots,
+                {
+                  stepId: screenshotData?.stepId || event.stepId || "",
+                  timestamp: new Date(),
+                  data: screenshotData?.data || "",
+                },
+              ],
+            };
+          });
+          break;
+        }
+
+        case TestSSEEventType.NETWORK_CONFIGURED: {
+          const logData = event.data as { message?: string };
+          setCurrentExecution((prev) => {
+            if (!prev) return prev;
+            return {
+              ...prev,
+              logs: [
+                ...prev.logs,
+                {
+                  timestamp: new Date(),
+                  level: "info",
+                  message: logData?.message || "Network configured",
+                },
+              ],
+            };
+          });
+          break;
+        }
+
+        case TestSSEEventType.LOG: {
+          const logData = event.data as {
+            level: "info" | "warn" | "error" | "debug";
+            message: string;
+          };
+          setCurrentExecution((prev) => {
+            if (!prev) return prev;
+            return {
+              ...prev,
+              logs: [
+                ...prev.logs,
+                {
+                  timestamp: new Date(),
+                  level: logData?.level || "info",
+                  message: logData?.message || "",
+                },
+              ],
+            };
+          });
+          break;
+        }
+
+        case TestSSEEventType.TEST_COMPLETED: {
+          const resultData = event.data as {
+            status: "passed" | "failed" | "error";
+            duration_ms: number;
+            steps?: StepResult[];
+            hasRecording?: boolean;
+            recordingId?: string;
+          };
+          setCurrentExecution((prev) => {
+            if (!prev) return prev;
+            return {
+              ...prev,
+              status: resultData?.status || "passed",
+              duration_ms: resultData?.duration_ms || 0,
+              steps: resultData?.steps || prev.steps,
+              completedAt: new Date(),
+              hasRecording: resultData?.hasRecording,
+              recordingId: resultData?.recordingId,
+            };
+          });
+          break;
+        }
+
+        case TestSSEEventType.RUN_COMPLETED: {
+          const summaryData = event.data as {
+            passed: number;
+            failed: number;
+            duration_ms: number;
+            hasRecording?: boolean;
+            playbackUrl?: string;
+          };
+          setCurrentExecution((prev) => {
+            if (!prev) return prev;
+            const status =
+              summaryData?.failed === 0 ? "passed" : "failed";
+            return {
+              ...prev,
+              status,
+              duration_ms: summaryData?.duration_ms || prev.duration_ms,
+              completedAt: new Date(),
+              hasRecording: summaryData?.hasRecording,
+              playbackUrl: summaryData?.playbackUrl,
+            };
+          });
+          break;
+        }
+
+        case TestSSEEventType.ERROR: {
+          const errorData = event.data as { error: string };
+          setExecutionError(errorData?.error || "Unknown error");
+          setCurrentExecution((prev) => {
+            if (!prev) return prev;
+            return {
+              ...prev,
+              status: "error",
+              error: errorData?.error,
+            };
+          });
+          break;
+        }
+      }
+    },
+    [selectedFlow, selectedPersona, selectedNetwork, selectedDevice]
+  );
 
   // Cancel execution
   const cancelExecution = React.useCallback(() => {
     abortControllerRef.current?.abort();
   }, []);
 
-  // Select permutation for playback
-  const selectPermutation = React.useCallback((permutationId: string) => {
-    setSelectedPermutationId(permutationId);
-  }, []);
-
-  // Load recording for playback
-  const loadRecording = React.useCallback(
-    async (executionId: string, permutationId: string) => {
-      try {
-        const response = await fetch(
-          `/api/flow/execution/${executionId}/playback?permutationId=${permutationId}`
-        );
-        const data = await response.json();
-
-        if (data.recording) {
-          setSelectedRecording(data.recording);
-        }
-      } catch (error) {
-        console.error("Failed to load recording:", error);
-      }
-    },
-    []
-  );
-
   const value: FlowContextState = {
-    flows,
+    configs,
+    isLoadingConfigs,
     selectedFlow,
+    selectedPersona,
+    selectedNetwork,
+    selectedDevice,
     isExecuting,
     currentExecution,
     executionError,
-    selectedPermutationId,
-    selectedRecording,
-    loadFlows,
+    loadConfigs,
     selectFlow,
-    executeFlow,
+    selectPersona,
+    selectNetwork,
+    selectDevice,
+    executeTest,
     cancelExecution,
-    selectPermutation,
-    loadRecording,
   };
 
   return <FlowContext.Provider value={value}>{children}</FlowContext.Provider>;
 }
+
+// ============================================================================
+// Hook
+// ============================================================================
 
 export function useFlow() {
   const context = React.useContext(FlowContext);

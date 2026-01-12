@@ -48,19 +48,19 @@ function validateTestRequest(body: unknown): ValidationResult {
     errors.push("Field 'flow' must be a string");
   }
 
-  // Persona is optional but must be a string if provided
-  if (request.persona !== undefined && typeof request.persona !== "string") {
-    errors.push("Field 'persona' must be a string");
+  // Persona is optional but must be a string if provided (null means "all")
+  if (request.persona !== undefined && request.persona !== null && typeof request.persona !== "string") {
+    errors.push("Field 'persona' must be a string or null");
   }
 
-  // Network is optional but must be a string if provided
-  if (request.network !== undefined && typeof request.network !== "string") {
-    errors.push("Field 'network' must be a string");
+  // Network is optional but must be a string if provided (null means "all")
+  if (request.network !== undefined && request.network !== null && typeof request.network !== "string") {
+    errors.push("Field 'network' must be a string or null");
   }
 
-  // Device is optional but must be a string if provided
-  if (request.device !== undefined && typeof request.device !== "string") {
-    errors.push("Field 'device' must be a string");
+  // Device is optional but must be a string if provided (null means "all")
+  if (request.device !== undefined && request.device !== null && typeof request.device !== "string") {
+    errors.push("Field 'device' must be a string or null");
   }
 
   // Parallel is optional but must be a positive number
@@ -146,7 +146,7 @@ export async function POST(request: Request) {
     );
   }
 
-  // Verify persona if provided
+  // Verify persona if a specific one is provided (not "all")
   if (requestBody.persona) {
     try {
       configLoader.loadPersona(requestBody.persona as string);
@@ -158,7 +158,7 @@ export async function POST(request: Request) {
     }
   }
 
-  // Verify network if provided
+  // Verify network if a specific one is provided (not "all")
   if (requestBody.network) {
     try {
       configLoader.loadNetwork(requestBody.network as string);
@@ -170,7 +170,7 @@ export async function POST(request: Request) {
     }
   }
 
-  // Verify device if provided
+  // Verify device if a specific one is provided (not "all")
   if (requestBody.device) {
     try {
       configLoader.loadDevice(requestBody.device as string);
@@ -182,22 +182,48 @@ export async function POST(request: Request) {
     }
   }
 
-  // Build test request
-  const testRequest: TestRequest = {
-    flow: requestBody.flow as string,
-    persona: requestBody.persona as string | undefined,
-    network: requestBody.network as string | undefined,
-    device: requestBody.device as string | undefined,
-    parallel: requestBody.parallel as number | undefined,
-    resolution: (requestBody.resolution as [number, number]) || DEFAULT_RESOLUTION,
-  };
+  // Get available configs for permutation generation
+  const personas = requestBody.persona
+    ? [requestBody.persona as string]
+    : configLoader.listPersonas();
+  const networks = requestBody.network
+    ? [requestBody.network as string]
+    : configLoader.listNetworks();
+  const devices = requestBody.device
+    ? [requestBody.device as string]
+    : configLoader.listDevices();
 
-  logInfo("TestAPI", `Starting test: ${testRequest.flow}`);
+  // Generate all test permutations
+  const testRequests: TestRequest[] = [];
+  const resolution = (requestBody.resolution as [number, number]) || DEFAULT_RESOLUTION;
+  const flowId = requestBody.flow as string;
+
+  // If no configs exist for a category, use undefined to let test-runner use defaults
+  const effectivePersonas = personas.length > 0 ? personas : [undefined];
+  const effectiveNetworks = networks.length > 0 ? networks : [undefined];
+  const effectiveDevices = devices.length > 0 ? devices : [undefined];
+
+  for (const persona of effectivePersonas) {
+    for (const network of effectiveNetworks) {
+      for (const device of effectiveDevices) {
+        testRequests.push({
+          flow: flowId,
+          persona: persona as string | undefined,
+          network: network as string | undefined,
+          device: device as string | undefined,
+          parallel: requestBody.parallel as number | undefined,
+          resolution,
+        });
+      }
+    }
+  }
+
+  logInfo("TestAPI", `Starting ${testRequests.length} test permutation(s) for flow: ${flowId}`);
 
   // Create test runner
   const testRunner = new TestRunner({
-    maxParallel: testRequest.parallel || 4,
-    resolution: testRequest.resolution,
+    maxParallel: (requestBody.parallel as number) || 4,
+    resolution,
   });
 
   // Create SSE stream
@@ -206,8 +232,12 @@ export async function POST(request: Request) {
       const encoder = new TextEncoder();
 
       try {
-        // Run test and stream events
-        for await (const event of testRunner.runTest(testRequest)) {
+        // Run single test or multiple test permutations
+        const testIterator = testRequests.length === 1
+          ? testRunner.runTest(testRequests[0])
+          : testRunner.runTests(testRequests);
+
+        for await (const event of testIterator) {
           // Check for abort
           if (abortController.signal.aborted) {
             testRunner.abort();

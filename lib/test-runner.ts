@@ -14,6 +14,29 @@ import * as path from "path";
 import { Sandbox } from "@e2b/desktop";
 import { SANDBOX_TIMEOUT_MS, DEFAULT_RESOLUTION } from "@/lib/config";
 import { logDebug, logError, logInfo, logWarning } from "@/lib/logger";
+import {
+  TestSSEEventType,
+  type TestSSEEvent,
+  type TestStatus,
+  type StepResult,
+  type TestResult,
+  type TestRunSummary,
+  type TestRequest,
+} from "@/types/test";
+import { createFlowExecutor, type StepExecutionContext } from "@/lib/flow-executor";
+import { FlowRecorder, recordingStorage as testRecordingStorage } from "@/lib/flow/recorder";
+import type { FlowRecording } from "@/types/flow";
+
+// Re-export for consumers
+export {
+  TestSSEEventType,
+  type TestSSEEvent,
+  type TestStatus,
+  type StepResult,
+  type TestResult,
+  type TestRunSummary,
+  type TestRequest,
+} from "@/types/test";
 
 // ============================================================================
 // Types for YAML Configs
@@ -166,110 +189,6 @@ export interface FlowConfig {
     type: string;
     description: string;
   }>;
-}
-
-// ============================================================================
-// Test Execution Types
-// ============================================================================
-
-export interface TestRequest {
-  flow: string; // e.g., "security/block-gambling"
-  persona?: string; // e.g., "engineer"
-  network?: string; // e.g., "corporate"
-  device?: string; // e.g., "linux-desktop"
-  parallel?: number; // Number of parallel sandboxes
-  resolution?: [number, number];
-}
-
-export type TestStatus =
-  | "pending"
-  | "running"
-  | "passed"
-  | "failed"
-  | "error"
-  | "skipped";
-
-export interface StepResult {
-  stepId: string;
-  action: string;
-  status: TestStatus;
-  description: string;
-  screenshot?: string; // Base64 encoded
-  duration_ms: number;
-  error?: string;
-  verificationResult?: {
-    passed: boolean;
-    expected?: string[];
-    not_expected?: string[];
-    found?: string[];
-    confidence?: number;
-  };
-}
-
-export interface TestResult {
-  testId: string;
-  flowId: string;
-  flowName: string;
-  persona: string;
-  network: string;
-  device: string;
-  status: TestStatus;
-  startedAt: Date;
-  completedAt?: Date;
-  duration_ms: number;
-  sandboxId?: string;
-  vncUrl?: string;
-  steps: StepResult[];
-  screenshots: Array<{
-    stepId: string;
-    timestamp: Date;
-    data: string; // Base64
-  }>;
-  logs: Array<{
-    timestamp: Date;
-    level: "info" | "warn" | "error" | "debug";
-    message: string;
-  }>;
-  error?: string;
-}
-
-export interface TestRunSummary {
-  runId: string;
-  totalTests: number;
-  passed: number;
-  failed: number;
-  errors: number;
-  skipped: number;
-  startedAt: Date;
-  completedAt?: Date;
-  duration_ms: number;
-  results: TestResult[];
-}
-
-// ============================================================================
-// SSE Event Types
-// ============================================================================
-
-export enum TestSSEEventType {
-  RUN_STARTED = "run_started",
-  TEST_STARTED = "test_started",
-  STEP_STARTED = "step_started",
-  STEP_COMPLETED = "step_completed",
-  SCREENSHOT = "screenshot",
-  NETWORK_CONFIGURED = "network_configured",
-  TEST_COMPLETED = "test_completed",
-  RUN_COMPLETED = "run_completed",
-  LOG = "log",
-  ERROR = "error",
-}
-
-export interface TestSSEEvent {
-  type: TestSSEEventType;
-  runId?: string;
-  testId?: string;
-  stepId?: string;
-  data?: unknown;
-  timestamp: Date;
 }
 
 // ============================================================================
@@ -500,7 +419,13 @@ export class TestRunner {
       steps: [],
       screenshots: [],
       logs: [],
+      recordingId: testId,
+      hasRecording: false,
     };
+
+    // Create recorder for step-by-step playback
+    const recorder = new FlowRecorder(testId);
+    recorder.startRecording();
 
     // Emit run started
     yield {
@@ -570,6 +495,25 @@ export class TestRunner {
         yield* this.applyNetworkConfig(runId, testId, sandbox, network);
       }
 
+      // Create FlowExecutor for Claude computer-use
+      const flowExecutor = createFlowExecutor(sandbox, resolution, {
+        maxRetries: 3,
+        stepTimeoutMs: 60000,
+        screenshotAfterEachAction: true,
+        verboseLogging: true,
+      });
+
+      yield {
+        type: TestSSEEventType.LOG,
+        runId,
+        testId,
+        data: {
+          level: "info",
+          message: "FlowExecutor initialized - Claude computer-use ready",
+        },
+        timestamp: new Date(),
+      };
+
       // Execute flow steps
       for (let i = 0; i < flow.steps.length; i++) {
         if (this.abortController.signal.aborted) {
@@ -601,15 +545,21 @@ export class TestRunner {
           timestamp: new Date(),
         };
 
+        // Set current step in recorder for frame attribution
+        recorder.setCurrentStep({
+          id: step.id,
+          name: step.description || step.action,
+          description: step.description,
+          prompt: `${step.action}: ${step.description}`,
+          expectedState: { type: "screenshot" },
+        });
+
         const stepStart = Date.now();
 
         try {
-          // Execute the step
-          // Note: The actual execution will be delegated to flow-executor
-          // For now, we emit events for the step execution
+          // Execute the step using FlowExecutor with Claude computer-use
           stepResult.status = "running";
 
-          // Placeholder for step execution - will be replaced by flow-executor
           yield {
             type: TestSSEEventType.LOG,
             runId,
@@ -617,22 +567,60 @@ export class TestRunner {
             stepId: step.id,
             data: {
               level: "info",
-              message: `Executing step: ${step.action} - ${step.description}`,
+              message: `Executing step with Claude: ${step.action} - ${step.description}`,
             },
             timestamp: new Date(),
           };
 
-          // Take screenshot if requested
-          if (step.screenshot) {
-            const screenshotData = await sandbox.screenshot();
-            const screenshotBase64 =
-              Buffer.from(screenshotData).toString("base64");
-            stepResult.screenshot = screenshotBase64;
+          // Create execution context
+          const context: StepExecutionContext = {
+            stepIndex: i,
+            totalSteps: flow.steps.length,
+            previousResults: testResult.steps,
+            flowId: flow.id,
+            persona: personaId,
+            network: networkId,
+          };
+
+          // Execute step using FlowExecutor
+          const executionResult = await flowExecutor.executeStep(step, context);
+          const { stepResult: executedStepResult, screenshot, verificationResult, claudeReasoning } = executionResult;
+
+          // Copy results from executed step
+          stepResult.status = executedStepResult.status;
+          stepResult.duration_ms = executedStepResult.duration_ms;
+          stepResult.error = executedStepResult.error;
+          stepResult.verificationResult = executedStepResult.verificationResult;
+
+          // Log Claude's reasoning if available
+          if (claudeReasoning) {
+            yield {
+              type: TestSSEEventType.LOG,
+              runId,
+              testId,
+              stepId: step.id,
+              data: {
+                level: "debug",
+                message: `Claude reasoning: ${claudeReasoning.substring(0, 200)}...`,
+              },
+              timestamp: new Date(),
+            };
+          }
+
+          // Handle screenshot and record frame
+          if (screenshot) {
+            stepResult.screenshot = screenshot;
 
             testResult.screenshots.push({
               stepId: step.id,
               timestamp: new Date(),
-              data: screenshotBase64,
+              data: screenshot,
+            });
+
+            // Capture frame for playback recording
+            const frame = recorder.captureFrame({
+              screenshot,
+              reasoning: claudeReasoning,
             });
 
             yield {
@@ -640,18 +628,42 @@ export class TestRunner {
               runId,
               testId,
               stepId: step.id,
-              data: { screenshot: screenshotBase64 },
+              data: { screenshot },
+              timestamp: new Date(),
+            };
+
+            // Emit frame captured event for real-time playback
+            yield {
+              type: TestSSEEventType.FRAME_CAPTURED,
+              runId,
+              testId,
+              stepId: step.id,
+              data: { frame },
               timestamp: new Date(),
             };
           }
 
-          stepResult.status = "passed";
-          stepResult.duration_ms = Date.now() - stepStart;
+          // Log verification result if this was a verify step
+          if (verificationResult) {
+            yield {
+              type: TestSSEEventType.LOG,
+              runId,
+              testId,
+              stepId: step.id,
+              data: {
+                level: verificationResult.passed ? "info" : "warn",
+                message: `Verification ${verificationResult.passed ? "PASSED" : "FAILED"}: found=${JSON.stringify(verificationResult.found)}, confidence=${verificationResult.confidence}%`,
+              },
+              timestamp: new Date(),
+            };
+          }
         } catch (error) {
           stepResult.status = "failed";
           stepResult.error =
             error instanceof Error ? error.message : "Step execution failed";
           stepResult.duration_ms = Date.now() - stepStart;
+
+          logError("TestRunner", `Step ${step.id} failed: ${stepResult.error}`);
 
           testResult.logs.push({
             timestamp: new Date(),
@@ -707,6 +719,14 @@ export class TestRunner {
         timestamp: new Date(),
       };
     } finally {
+      // Stop recording and save
+      const recording = recorder.stopRecording();
+      if (recording.frames.length > 0) {
+        await testRecordingStorage.save(runId, recording);
+        testResult.hasRecording = true;
+        logInfo("TestRunner", `Recording saved with ${recording.frames.length} frames for test ${testId}`);
+      }
+
       // Cleanup sandbox
       if (sandbox) {
         try {
@@ -725,7 +745,7 @@ export class TestRunner {
       await this.saveResults(runId, testResult);
     }
 
-    // Emit test completed
+    // Emit test completed with recording info
     yield {
       type: TestSSEEventType.TEST_COMPLETED,
       runId,
@@ -738,11 +758,13 @@ export class TestRunner {
         failedSteps: testResult.steps.filter((s) => s.status === "failed")
           .length,
         totalSteps: testResult.steps.length,
+        hasRecording: testResult.hasRecording,
+        recordingId: testResult.recordingId,
       },
       timestamp: new Date(),
     };
 
-    // Emit run completed
+    // Emit run completed with playback info
     yield {
       type: TestSSEEventType.RUN_COMPLETED,
       runId,
@@ -753,6 +775,8 @@ export class TestRunner {
         errors: testResult.status === "error" ? 1 : 0,
         duration_ms: testResult.duration_ms,
         resultsPath: path.join(this.options.resultsDir, runId),
+        hasRecording: testResult.hasRecording,
+        playbackUrl: testResult.hasRecording ? `/api/test/playback/${runId}/${testResult.recordingId}` : undefined,
       },
       timestamp: new Date(),
     };
